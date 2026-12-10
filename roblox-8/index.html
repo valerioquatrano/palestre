@@ -1185,6 +1185,47 @@ vai(0);
 
 
 <!-- rivista 30/11/2026 alle 15:20 -->
+<!--ec-torna-->
+<script>
+/* ec-torna: si cambia solo in tools/tasto-palestre.py */
+(function(){
+  /* dentro la pagina unita di una palestra il tasto c'è già in cima: qui no */
+  try{ if(parent!==window && parent.document.getElementById('fila')) return; }catch(e){}
+  if(document.querySelector('ec-torna')) return;
+  var casa=document.createElement('ec-torna');
+  casa.className='nav-unica';   /* «◀ Indietro» e le luci dei bottoni saltano ciò che ha questa classe */
+  casa.style.cssText='display:block;position:static;flex:0 0 auto;align-self:stretch;margin:0;padding:0';
+  var om=casa.attachShadow({mode:'open'});
+  om.innerHTML='<'+'style>'+
+    ':host{font:14px/1.3 system-ui,sans-serif;text-align:left;letter-spacing:normal}'+
+    '#apri{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:5px 10px;margin:4px 0 8px 4px;cursor:pointer;opacity:.8}'+
+    '#apri:hover,#apri:focus-visible{opacity:1}'+
+    'dialog{border:2px solid #6E7C6D;border-radius:16px;padding:22px 20px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;background:#fff;color:#2C2C2C;text-align:center}'+
+    'dialog::backdrop{background:rgba(0,0,0,.6)}'+
+    'p{font-size:19px;font-weight:700;margin:0 0 18px}'+
+    '#resta{display:block;width:100%;font:700 20px/1.2 system-ui,sans-serif;background:#FFC300;color:#2C2C2C;border:2px solid #2C2C2C;border-radius:12px;padding:14px;cursor:pointer}'+
+    '#esci{display:inline-block;margin-top:18px;font-size:14px;color:#555;text-decoration:underline}'+
+    '@media (prefers-color-scheme:dark){dialog{background:#2C2C2C;color:#F4F5E4}#resta{border-color:#F4F5E4}#esci{color:#c9cbbd}}'+
+    '<'+'/style>'+
+    '<button type="button" id="apri">◀ Tutte le palestre</button>'+
+    '<dialog aria-labelledby="dom"><p id="dom">Vuoi davvero uscire da questo esercizio?</p>'+
+    '<button type="button" id="resta" autofocus>No, resto qui</button>'+
+    '<a id="esci" href="https://valerioquatrano.github.io/palestre/" target="_blank" rel="noopener">Sì, esco</a></dialog>';
+  var apri=om.getElementById('apri'), fin=om.querySelector('dialog'), resta=om.getElementById('resta');
+  apri.addEventListener('click',function(){ if(fin.showModal) fin.showModal(); else fin.setAttribute('open',''); resta.focus(); });
+  function chiudi(){ if(fin.close) fin.close(); else fin.removeAttribute('open'); }
+  resta.addEventListener('click',chiudi);
+  om.getElementById('esci').addEventListener('click',function(){ setTimeout(chiudi,0); });
+  fin.addEventListener('click',function(e){   /* clic fuori dal riquadro = resta */
+    if(e.target!==fin) return; var r=fin.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) chiudi(); });
+  /* ciò che succede sul tasto e sulla finestra non arriva all'esercizio (tasti compresi) */
+  ['click','keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','input'].forEach(function(t){
+    casa.addEventListener(t,function(e){ e.stopPropagation(); }); });
+  document.body.insertBefore(casa,document.body.firstChild);
+})();
+</script>
+<!--/ec-torna-->
 <script id="navigazione-unica">
 /* NAVIGAZIONE UNICA ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
    python tools/stile-unico-esercizi.py (utente 24/11/2026, 6A: "Come si fa a ritornare indietro? Voglio ripartire da capo nella 6A, non c'è modo.").
