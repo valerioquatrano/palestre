@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Einstein Coding · Partenze ed esercizi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap">
+<style>
+/* una riga per lezione: numero | esercizio online | file di Partenza */
+:root{--bg:#F4F5E4;--card:#fff;--fg:#2C2C2C;--soft:#556354;--line:#d8d9c6;--accent:#FFC300;--on-accent:#2C2C2C;--head:#2C2C2C;--on-head:#F7F7F7;--font:'Atkinson Hyperlegible Next',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1f1c;--card:#2C2C2C;--fg:#F7F7F7;--soft:#b3c0b2;--line:#45463f;--head:#111;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1e1f1c;--card:#2C2C2C;--fg:#F7F7F7;--soft:#b3c0b2;--line:#45463f;--head:#111;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:17px/1.4 var(--font)}
+header{background:var(--head);color:var(--on-head)}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header .wrap{padding-block:22px}
+h1{margin:0;font-size:1.7rem;font-weight:800}
+h1 span{color:var(--accent)}
+nav{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+nav a{color:var(--on-head);border:2px solid var(--accent);border-radius:999px;padding:5px 18px;text-decoration:none;font-weight:700}
+main{padding-block:8px 40px}
+h2{font-size:1.4rem;margin:30px 0 10px;border-bottom:5px solid var(--accent);padding-bottom:4px;scroll-margin-top:12px}
+.riga{display:grid;grid-template-columns:3rem minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.intest{background:none;border:0;padding-block:0;margin-bottom:4px;color:var(--soft);font-size:.85rem;font-weight:700}
+.n{font-size:1.7rem;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.col{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+a.es,a.file{display:inline-block;border-radius:8px;padding:8px 14px;text-decoration:none;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+a.es{background:var(--accent);color:var(--on-accent)}
+a.file{border:2px solid var(--fg);color:var(--fg);padding-block:6px}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+small{color:var(--soft)}
+header{background:#2C2C2C;color:#F7F7F7;border-bottom:6px solid var(--accent)}
+header .wrap{text-align:center}
+.marca img{width:min(560px,100%);height:auto}
+header h1{font-size:1.2rem;margin-top:8px;color:#F4F5E4}
+header nav{justify-content:center}
+header nav a{color:#F7F7F7}
+.scelta{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px;margin-top:36px}
+.scelta a{display:flex;flex-direction:column;align-items:center;gap:12px;padding:34px 16px 26px;border-radius:22px;color:#fff;text-decoration:none;border:3px solid transparent;box-shadow:0 8px 0 rgba(0,0,0,.28);transition:transform .18s,box-shadow .18s,border-color .18s;animation:entra .5s ease-out backwards}
+.scelta .roblox{background:linear-gradient(145deg,#ff4a3d,#c4120b)}
+.scelta .unity{background:linear-gradient(145deg,#4a4d55,#101114);animation-delay:.1s}
+.scelta svg{width:120px;height:120px;transition:transform .3s}
+.scelta b{font-size:2.4rem;font-weight:800}
+.scelta span{background:var(--accent);color:var(--on-accent);border-radius:999px;padding:7px 26px;font-weight:800}
+.scelta a:hover,.scelta a:focus-visible{transform:translateY(-7px) scale(1.02);border-color:var(--accent);box-shadow:0 18px 26px rgba(0,0,0,.3)}
+.scelta a:hover svg{transform:rotate(-8deg) scale(1.1)}
+.scelta a:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+@keyframes entra{from{transform:translateY(24px);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.scelta a,.scelta svg{animation:none;transition:none}}
+@media (max-width:520px){.riga{grid-template-columns:2.2rem minmax(0,1fr)}.riga .col:last-child{grid-column:2}.intest{display:none}.n{grid-row:span 2}}
+</style>
+<header><div class="wrap">
+<a href="#inizio" class="marca"><img src="logo.png" alt="Einstein Coding"></a>
+<h1>Partenze ed esercizi</h1>
+<nav id="indietro" hidden><a href="#inizio">◀ Indietro</a></nav>
+</div></header>
+<main class="wrap">
+<div id="scelta" class="scelta">
+<a href="#roblox" class="roblox">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5.164 0 .16 18.928 18.836 24l5.004-18.928zm8.747 15.354-5.219-1.417 1.399-5.29 5.22 1.418z"/></svg>
+<b>Roblox</b><span>Entra ▶</span>
+</a>
+<a href="#unity" class="unity">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12.9288 4.2939 3.7997 2.1929c.1366.077.1415.2905 0 .3675l-4.515 2.6076a.4192.4192 0 0 1-.4246 0L7.274 6.8543c-.139-.0745-.1415-.293 0-.3675l3.7972-2.193V0L1.3758 5.5977V16.793l3.7177-2.1456v-4.3858c-.0025-.1565.1813-.2682.318-.1838l4.5148 2.6076a.4252.4252 0 0 1 .2136.3676v5.2127c.0025.1565-.1813.2682-.3179.1838l-3.7996-2.1929-3.7178 2.1457L12 24l9.6954-5.5977-3.7178-2.1457-3.7996 2.1929c-.1341.082-.3229-.0248-.3179-.1838V13.053c0-.1565.087-.2956.2136-.3676l4.5149-2.6076c.134-.082.3228.0224.3179.1838v4.3858l3.7177 2.1456V5.5977L12.9288 0Z"/></svg>
+<b>Unity</b><span>Entra ▶</span>
+</a>
+</div>
+<section id="roblox" hidden></section>
+<section id="unity" hidden></section>
+</main>
+<script>
+const art = id => id + '/';
+const dl = id => 'https://drive.google.com/uc?export=download&id=' + id;
+const es = (nome, id) => ['es', nome, art(id)];
+const f = (nome, id) => ['file', nome, dl(id)];
+
+const roblox = [
+ [1,  [es('Palestra di Roblox 1','roblox-1')], [], 'Nessun file di Partenza'],
+ [2,  [es('Palestra di Roblox 2','roblox-2')], [f('Partenza 2','1Y7C0UtEfy6TkwlQuVWgexvdHN_10SPf6')]],
+ [3,  [es('Palestra di Roblox 3','roblox-3')], [f('Partenza 3','1az3eVOZYut6GpCvBQVBG2adgrGyd0S5G')]],
+ [4,  [es('Palestra di Roblox 4','roblox-4')], [f('Partenza 4','1CXcrrfkUHqcQ2QqVmnidoVsRg5ap-Puz')]],
+ [5,  [es('Palestra di Roblox 5','roblox-5')], [f('Partenza 5','13QCZi59f8Mc2jYzOmqEIt99LErACq_23')]],
+ [6,  [es('Palestra di Roblox 6','roblox-6')], [f('Partenza 6','19XA2sWDf0jdIG29_KRURpL-ATpyYuN0W')]],
+ [7,  [es('Palestra di Roblox 7','roblox-7')], [f('Partenza 7','1KgrMV0I9OTYTm4-RJXpxpkqi-TF8NoDQ')]],
+ [8,  [es('Palestra di Roblox 8','roblox-8')], [f('Partenza 8','1Wd5UTcEKF18wtheFjWwEQMb03EnqYoIQ')]],
+ [9,  [es('Palestra di Roblox 9','roblox-9')], [f('Partenza 9','1LmJYm27i7438lah7AkzU1CEl0uKhplB0')]],
+ [10, [es('Palestra di Roblox 10','roblox-10'), es('Palestra di Roblox 10 · a blocchi','roblox-10-blocchi')], [f('Partenza 10','1kmQCtVFoREjnRNkSYBgmYu6L8Pt9H7SZ')]]
+];
+
+const unity = [
+ [1, [es('Palestra di Unity 1','unity-1')], [f('Prototype 1','1YvBElVvDVpm2SH3lQSfBYeweSKJvQ_S9'), f('Challenge 1','1PoWONPi_1e_oBsiyXlDN4VMVXn6fWeFp')]],
+ [2, [es('Palestra di Unity 2','unity-2')], [f('Prototype 2','1r-cdMc1Ck5nskeJ4-1ww6FIFxHRSMYq3'), f('Challenge 2','1shpkoUBTtcciNnBUFSpzzEjgvC7Qnmdl')]],
+ [3, [es('Palestra di Unity 3','unity-3')], [['file','Texture valle (cartella)','https://drive.google.com/drive/folders/1pEfK_fkJt5PIAoLfZMfw-ybEdMbPbf4R']]],
+ [4, [es('Palestra di Unity 4','unity-4')], [f('Partenza 4','1BDokqbeXlf1b9NKBirrvr8g_JIJywK13')]],
+ [5, [es('Palestra di Unity 5','unity-5')], [f('Partenza 5','1cEAUkedwBS02RG0z5uaIpAu4qtnguPso')]],
+ [6, [es('Palestra di Unity 6','unity-6')], [f('Partenza 6','1xZI1yqQgPtJrksrp8hq9wTr3zp0WrcPU')]]
+];
+
+function el(tag, cls, testo){const e=document.createElement(tag); if(cls)e.className=cls; if(testo!==undefined)e.textContent=testo; return e;}
+function sezione(id, titolo, righe){
+  const s=document.getElementById(id);
+  s.appendChild(el('h2','',titolo));
+  const t=el('div','riga intest');
+  ['Lezione','Esercizio online','File di Partenza'].forEach((x,i)=>t.appendChild(el('div',i?'col':'',x)));
+  s.appendChild(t);
+  righe.forEach(([n,esercizi,file,vuoto])=>{
+    const r=el('div','riga'); r.appendChild(el('div','n',n));
+    [esercizi,file].forEach((lista,i)=>{
+      const c=el('div','col');
+      lista.forEach(([cls,nome,url])=>{const a=el('a',cls,nome); a.href=url; a.target='_blank'; a.rel='noopener'; c.appendChild(a);});
+      if(!lista.length) c.appendChild(el('small','',vuoto));
+      r.appendChild(c);
+    });
+    s.appendChild(r);
+  });
+}
+sezione('roblox','Roblox',roblox);
+sezione('unity','Unity',unity);
+
+function mostra(){
+  const h=location.hash.slice(1);
+  const v=(h==='roblox'||h==='unity')?h:'scelta';
+  ['scelta','roblox','unity'].forEach(id=>document.getElementById(id).hidden=id!==v);
+  document.getElementById('indietro').hidden=v==='scelta';
+  window.scrollTo(0,0);
+}
+addEventListener('hashchange',mostra);
+mostra();
+</script>
+
+</body></html>

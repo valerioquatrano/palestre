@@ -1,0 +1,96 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palestra di Unity 5 · La frana</title>
+<!-- PALESTRA UNITA: tutti gli esercizi in un link solo (utente 5/12/2026). Si rifà con python tools/unisci-palestra.py 5, non a mano. -->
+<style>
+:root{--giallo:#FFC300;--scuro:#2C2C2C;--fondo:#F7F7F7;--testo:#2C2C2C;--bordo:#6E7C6D;--chip:#ffffff}
+@media (prefers-color-scheme:dark){:root{--fondo:#1e1e1e;--testo:#F4F5E4;--chip:#2C2C2C;--bordo:#9aa79a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fondo);color:var(--testo);font-family:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+header{padding:8px 12px 6px;border-bottom:3px solid var(--giallo)}
+h1{font-size:18px;margin:0 0 6px}
+h1 span{font-weight:400}
+nav ul{display:flex;gap:6px;overflow-x:auto;padding:0 0 4px;margin:0;list-style:none}
+nav li{flex:0 0 auto}
+nav button{flex:0 0 auto;display:flex;align-items:center;gap:6px;font:inherit;font-size:14px;cursor:pointer;
+  background:var(--chip);color:var(--testo);border:2px solid var(--bordo);border-radius:20px;padding:4px 12px 4px 4px}
+nav button b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;
+  background:var(--scuro);color:#fff;font-size:13px}
+nav button[aria-current="true"]{background:var(--scuro);color:#fff;border-color:var(--scuro);font-weight:700}
+nav button[aria-current="true"] b{background:#fff;color:var(--scuro)}
+@media (prefers-color-scheme:dark){nav button[aria-current="true"]{background:#F4F5E4;color:#2C2C2C;border-color:#F4F5E4}
+  nav button[aria-current="true"] b{background:#2C2C2C;color:#fff}}
+iframe{flex:1;width:100%;border:0;display:block}
+</style>
+</head><body>
+<header>
+<h1>Palestra di Unity 5 <span>· La frana · 3 esercizi</span></h1>
+<nav aria-label="Tutti gli esercizi"><ul id="fila"><li><button type="button" data-file="parte-1.html" aria-current="false"><b>1</b>Fisica, Collider, Prefab</button></li><li><button type="button" data-file="parte-2.html" aria-current="false"><b>2</b>Le componenti</button></li><li><button type="button" data-file="parte-3.html" aria-current="false"><b>3</b>La casella e la zona</button></li></ul></nav>
+</header>
+<iframe id="vista" title="Esercizio" src="parte-1.html"></iframe>
+<script>
+(function(){
+  var vista=document.getElementById('vista'), bott=[].slice.call(document.querySelectorAll('#fila button'));
+  var KEY='ec-palestra-unita:'+location.pathname;
+  function segna(file){
+    bott.forEach(function(b){ var si=b.getAttribute('data-file')===file; b.setAttribute('aria-current', si?'true':'false');
+      if(si){ try{b.scrollIntoView({block:'nearest',inline:'center'});}catch(e){} } });
+    try{ sessionStorage.setItem(KEY, file); }catch(e){}
+  }
+  bott.forEach(function(b){ b.addEventListener('click', function(){ var f=b.getAttribute('data-file'); vista.src=f; segna(f); }); });
+  vista.addEventListener('load', function(){
+    try{ var p=vista.contentWindow.location.pathname; var f=p.slice(p.lastIndexOf('/')+1); if(f) segna(f); }catch(e){}
+  });
+  var prima=null; try{ prima=sessionStorage.getItem(KEY); }catch(e){}
+  if(prima && bott.some(function(b){return b.getAttribute('data-file')===prima;})){ vista.src=prima; segna(prima); }
+  else segna(bott[0].getAttribute('data-file'));
+})();
+</script>
+<!--ec-torna-->
+<script>
+/* ec-torna: si cambia solo in tools/tasto-palestre.py */
+(function(){
+  /* dentro la pagina unita di una palestra il tasto c'è già in cima: qui no */
+  try{ if(parent!==window && parent.document.getElementById('fila')) return; }catch(e){}
+  if(document.querySelector('ec-torna')) return;
+  var casa=document.createElement('ec-torna');
+  casa.className='nav-unica';   /* «◀ Indietro» e le luci dei bottoni saltano ciò che ha questa classe */
+  casa.style.cssText='display:block;position:static;flex:0 0 auto;align-self:stretch;margin:0;padding:0';
+  var om=casa.attachShadow({mode:'open'});
+  om.innerHTML='<'+'style>'+
+    ':host{font:14px/1.3 system-ui,sans-serif;text-align:left;letter-spacing:normal}'+
+    '#apri{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:5px 10px;margin:4px 0 8px 4px;cursor:pointer;opacity:.8}'+
+    '#apri:hover,#apri:focus-visible{opacity:1}'+
+    'dialog{border:2px solid #6E7C6D;border-radius:16px;padding:22px 20px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;background:#fff;color:#2C2C2C;text-align:center}'+
+    'dialog::backdrop{background:rgba(0,0,0,.6)}'+
+    'p{font-size:19px;font-weight:700;margin:0 0 18px}'+
+    '#resta{display:block;width:100%;font:700 20px/1.2 system-ui,sans-serif;background:#FFC300;color:#2C2C2C;border:2px solid #2C2C2C;border-radius:12px;padding:14px;cursor:pointer}'+
+    '#esci{display:inline-block;margin-top:18px;font-size:14px;color:#555;text-decoration:underline}'+
+    '@media (prefers-color-scheme:dark){dialog{background:#2C2C2C;color:#F4F5E4}#resta{border-color:#F4F5E4}#esci{color:#c9cbbd}}'+
+    '<'+'/style>'+
+    '<button type="button" id="apri">◀ Tutte le palestre</button>'+
+    '<dialog aria-labelledby="dom"><p id="dom">Vuoi davvero uscire da questo esercizio?</p>'+
+    '<button type="button" id="resta" autofocus>No, resto qui</button>'+
+    '<a id="esci" href="https://valerioquatrano.github.io/palestre/" target="_blank" rel="noopener">Sì, esco</a></dialog>';
+  var apri=om.getElementById('apri'), fin=om.querySelector('dialog'), resta=om.getElementById('resta');
+  apri.addEventListener('click',function(){ if(fin.showModal) fin.showModal(); else fin.setAttribute('open',''); resta.focus(); });
+  function chiudi(){ if(fin.close) fin.close(); else fin.removeAttribute('open'); }
+  resta.addEventListener('click',chiudi);
+  om.getElementById('esci').addEventListener('click',function(){ setTimeout(chiudi,0); });
+  fin.addEventListener('click',function(e){   /* clic fuori dal riquadro = resta */
+    if(e.target!==fin) return; var r=fin.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) chiudi(); });
+  /* ciò che succede sul tasto e sulla finestra non arriva all'esercizio (tasti compresi) */
+  ['click','keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','input'].forEach(function(t){
+    casa.addEventListener(t,function(e){ e.stopPropagation(); }); });
+  document.body.insertBefore(casa,document.body.firstChild);
+})();
+</script>
+<!--/ec-torna-->
+</body></html>
+
+</body></html>

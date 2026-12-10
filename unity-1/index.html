@@ -1,0 +1,1562 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<script id="indietro-unico">
+/* INDIETRO PASSO PER PASSO - non modificare dentro le pagine: si cambia solo qui e si rimette con python tools/stile-unico-esercizi.py.
+   Utente 30/11/2026: "Il tasto indietro non funziona, non rispetta tutti i passaggi fatti, fa dei salti aleatori. Questo va risolto in tutti
+   gli esercizi di Unity e di Roblox."
+   Perché saltava: «◀ Indietro» tornava al LIVELLO prima (Roblox: vai(attuale-1)) o alla schermata prima della lista (Unity: passo-1), mai al
+   passo dell'animazione o alla domanda vista subito prima; dopo un salto con i pallini in alto finiva in un livello che il ragazzo non aveva visto.
+   Come funziona adesso: ogni clic (e ogni Invio in una casella, ogni trascinamento) del ragazzo si segna in ordine. Indietro toglie l'ultimo
+   passo che ha cambiato lo schermo, ricarica la pagina e rifà da solo, velocissimo e coperto, tutti i passi di prima, con le stesse
+   risposte mescolate (stesso seme) e le stesse caselle scritte: il ragazzo si ritrova esattamente sulla schermata vista prima.
+   Questo script sta in cima alla pagina (prima degli script dell'esercizio): mette il seme delle risposte mescolate e l'orologio che
+   durante la ripetizione fa passare subito le attese brevi (animazioni, 3 secondi dopo un errore); le attese oltre 12 secondi (bagliore dopo 15-20 s) restano vere. */
+(function(){
+  var KEY='ec-indietro:'+location.pathname, PRE='ec-indietro:', stato=null;
+  try{ var s=sessionStorage.getItem(KEY); if(s){ stato=JSON.parse(s); sessionStorage.removeItem(KEY); } }catch(e){}
+  try{ if(String(window.name).indexOf(PRE)===0){ var o=JSON.parse(window.name.slice(PRE.length)); if(!stato&&o&&o.k===KEY)stato=o; window.name=''; } }catch(e){}
+  /* risposte mescolate: stesso seme quando si rifanno i passi */
+  var seme=stato&&stato.seme?stato.seme:(Math.floor(Math.random()*2147483646)+1), a=seme>>>0;
+  Math.random=function(){ a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  /* orologio: normale, tranne durante la ripetizione */
+  var W=window, nS=W.setTimeout, nC=W.clearTimeout, nR=W.requestAnimationFrame, nCR=W.cancelAnimationFrame;
+  var nP=performance.now.bind(performance), nD=Date.now.bind(Date), off=0, rifo=!!(stato&&stato.passi&&stato.passi.length);
+  var coda=[], idv=1e9, seq=0, girati={}, LUNGO=12000;   /* attese fino a 12 s (animazioni lente, 6,4 s nella 7A) si fanno passare subito; il bagliore dopo 15-20 s resta vero */
+  var ora=function(){ return nP()+off; };
+  performance.now=ora; Date.now=function(){ return nD()+off; };
+  W.setTimeout=function(f,d){ d=+d||0; if(!rifo||d>LUNGO)return nS.apply(W,arguments);
+    var id=++idv; coda.push({id:id,t:ora()+d,s:++seq,f:f,a:[].slice.call(arguments,2)}); return id; };
+  W.clearTimeout=function(id){ if(id>=1e9){ if(girati[id]!==undefined){ nC(girati[id]); nCR(girati[id]); } coda=coda.filter(function(x){ return x.id!==id; }); } else nC(id); };
+  W.requestAnimationFrame=function(f){ if(!rifo)return nR(function(){ f(ora()); });
+    var id=++idv; coda.push({id:id,t:ora()+16,s:++seq,f:f,raf:1}); return id; };
+  W.cancelAnimationFrame=function(id){ if(id>=1e9)W.clearTimeout(id); else nCR(id); };
+  function corri(fino){
+    if(!coda.length)return false;
+    var m=0; for(var i=1;i<coda.length;i++){ if(coda[i].t<coda[m].t||(coda[i].t===coda[m].t&&coda[i].s<coda[m].s))m=i; }
+    if(fino!==undefined&&coda[m].t>fino)return false;
+    var x=coda.splice(m,1)[0], n=ora(); if(x.t>n)off+=x.t-n;
+    try{ if(x.raf)x.f(ora()); else if(typeof x.f==='function')x.f.apply(W,x.a); else (0,eval)(String(x.f)); }catch(e){ console.error(e); }
+    return true;
+  }
+  var mc=new MessageChannel(), dopo=null; mc.port1.onmessage=function(){ var f=dopo; dopo=null; if(f)f(); };
+  function poi(f){ dopo=f; mc.port2.postMessage(0); }
+  /* velo durante la ripetizione: sta su <html>, non tocca i figli di <body> */
+  var st=document.createElement('style'); st.textContent='html.ec-rifa::after{content:"";position:fixed;inset:0;z-index:2147483647;background:var(--ec-velo,Canvas);cursor:progress}';
+  (document.head||document.documentElement).appendChild(st);
+  if(rifo){ document.documentElement.classList.add('ec-rifa'); try{ document.documentElement.style.setProperty('--ec-velo',stato.velo||'Canvas'); }catch(e){} }
+
+  /* i passi del ragazzo */
+  var registro=[], ultimoT=null, ultimo=null, avvisa=function(){ if(api.cambia)try{ api.cambia(); }catch(e){} };
+  function percorso(el){ var p=[]; while(el&&el!==document.body&&el.parentElement){ p.unshift([].indexOf.call(el.parentElement.children,el)); el=el.parentElement; } return el===document.body?p:null; }
+  function daPercorso(p){ var e=document.body; for(var i=0;e&&i<p.length;i++)e=e.children[p[i]]; return e||null; }
+  function testo(e){ return (e.textContent||'').replace(/\s+/g,' ').trim().slice(0,80); }
+  function nostro(e){ return !e.closest||!!e.closest('.nav-unica,.nav-dentro,#ricomincia'); }
+  function valori(){ var v=[]; [].forEach.call(document.querySelectorAll('input,textarea,select'),function(e){ if(nostro(e)||e.type==='hidden')return; var p=percorso(e); if(p)v.push([p,(e.type==='checkbox'||e.type==='radio')?(e.checked?'✓':''):e.value,e.type==='checkbox'||e.type==='radio'?1:0]); }); return v; }
+  function cliccabile(e){ for(var x=e;x&&x!==document.body;x=x.parentElement){ if(/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY)$/.test(x.tagName)||x.onclick||x.hasAttribute('onclick')||x.getAttribute('role')==='button'||x.hasAttribute('tabindex'))return true; }
+    try{ return getComputedStyle(e).cursor==='pointer'; }catch(_){ return false; } }
+  function segna(k,el,extra){ if(rifo)return; var p=percorso(el); if(!p)return; var t=ora();
+    var r={k:k,p:p,tag:el.tagName,x:testo(el),g:Math.round(ultimoT===null?t-inizio:t-ultimoT),v:valori(),y:Math.round(W.scrollY||0),m:0};
+    if(extra)for(var q in extra)r[q]=extra[q];
+    ultimoT=t; registro.push(r); ultimo={r:r,at:nD()}; avvisa(); }
+  var inizio=ora(), salta=0, giu=null;
+  W.addEventListener('click',function(e){ if(!e.isTrusted||nostro(e.target)||e.target===document.body||e.target===document.documentElement)return;
+    if(nD()<salta)return; if(cliccabile(e.target))segna('c',e.target); },true);
+  W.addEventListener('keydown',function(e){ if(!e.isTrusted||nostro(e.target))return; var t=e.target, tasto=e.key;
+    if(tasto!=='Enter'&&tasto!==' ')return; if(/^(BUTTON|A|SUMMARY)$/.test(t.tagName))return;   /* sui bottoni Invio diventa un clic, già segnato */
+    if(tasto===' '&&/^(INPUT|TEXTAREA)$/.test(t.tagName))return; segna('k',t,{key:tasto}); },true);
+  /* scrivere in una casella che si controlla da sola mentre si scrive (2A: «Cambia Transparency in 0»): la scritta è un passo; le lettere di fila nella stessa casella sono un passo solo */
+  W.addEventListener('input',function(e){ var t=e.target; if(!e.isTrusted||rifo||nostro(t)||!('value' in t)||t.type==='checkbox'||t.type==='radio')return;
+    var p=percorso(t), u=registro[registro.length-1]; if(!p)return;
+    if(u&&u.k==='i'&&ultimo&&ultimo.r===u&&u.p.join()===p.join()){ u.val=t.value; ultimo.at=nD(); return; }
+    segna('i',t,{val:t.value}); },true);
+  /* trascinare: conta come un clic sul posto dove si lascia */
+  W.addEventListener('pointerdown',function(e){ giu=e.isTrusted&&!nostro(e.target)?{x:e.clientX,y:e.clientY,el:e.target}:null; },true);
+  W.addEventListener('pointerup',function(e){ var g=giu; giu=null; if(!g||Math.hypot(e.clientX-g.x,e.clientY-g.y)<=8)return;
+    var sotto=(document.elementsFromPoint?document.elementsFromPoint(e.clientX,e.clientY):[]).filter(function(x){ return x!==document.body&&x!==document.documentElement&&!g.el.contains(x)&&!(x.classList&&(x.classList.contains('fantasma')))&&getComputedStyle(x).pointerEvents!=='none'; })[0];
+    if(sotto&&!nostro(sotto)){ segna('c',sotto,{drag:1}); salta=nD()+300; } },true);
+  /* un passo conta per Indietro solo se ha cambiato lo schermo (righe, testi, cose che compaiono o si spengono) */
+  new MutationObserver(function(ms){ if(rifo||!ultimo||ultimo.r.m||nD()-ultimo.at>2500)return;
+    for(var i=0;i<ms.length;i++){ var m=ms[i], t=m.target.nodeType===1?m.target:m.target.parentElement;
+      if(t&&t.closest&&t.closest('.nav-unica'))continue;
+      if(m.type==='attributes'&&!/^(hidden|disabled)$/.test(m.attributeName))continue;
+      ultimo.r.m=1; avvisa(); return; } }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','disabled']});
+
+  function salva(o){ var j=JSON.stringify(o); try{ sessionStorage.setItem(KEY,j); }catch(e){} try{ window.name=PRE+j; }catch(e){} }
+  var api={
+    puo:function(){ return !rifo&&registro.some(function(r){ return r.m; }); },
+    passi:function(){ return registro.length; },
+    cambi:function(){ return registro.filter(function(r){ return r.m; }).length; },
+    pronto:function(){ return !rifo; },
+    registro:function(){ return registro.map(function(r){ return [r.k,r.tag,r.x.slice(0,20),r.g,r.m,r.val||r.key||'']; }); },
+    indietro:function(){ if(rifo)return; var r=registro.slice(); while(r.length&&!r[r.length-1].m)r.pop(); if(!r.length)return;
+      var via=r.pop(), velo='Canvas'; try{ velo=getComputedStyle(document.body).backgroundColor||'Canvas'; if(/rgba\(0, 0, 0, 0\)|transparent/.test(velo))velo=getComputedStyle(document.documentElement).backgroundColor; if(/rgba\(0, 0, 0, 0\)|transparent/.test(velo))velo='Canvas'; }catch(e){}
+      salva({k:KEY,seme:seme,passi:r,gFine:via.g,y:via.y,velo:velo});
+      try{ location.reload(); }catch(e){ location.href=location.href; } },
+    cambia:null
+  };
+  W.EC_IND=api;
+
+  /* la ripetizione: un passo alla volta, aspettando che la cosa da cliccare compaia com'era */
+  function rifai(){
+    var lista=stato.passi, i=0;
+    function pronta(r){ var e=daPercorso(r.p); if(!e||e.tagName!==r.tag||testo(e)!==r.x||e.disabled)return null;
+      if(!e.getClientRects().length)return null; var c=getComputedStyle(e); if(c.visibility==='hidden'||c.display==='none'||e.closest('[hidden]'))return null; return e; }
+    function finito(){ var g=Math.min(stato.gFine||0,LUNGO), fino=ora()+g;
+      (function giro(){ if(corri(fino))return poi(giro); if(ora()<fino)off+=fino-ora(); chiudi(); })(); }
+    function chiudi(){ rifo=false;
+      coda.splice(0).sort(function(x,y){ return x.t-y.t||x.s-y.s; }).forEach(function(x){ var d=Math.max(0,x.t-ora());
+        girati[x.id]=x.raf?nR(function(){ x.f(ora()); }):nS.apply(W,[x.f,d].concat(x.a||[])); });
+      document.documentElement.classList.remove('ec-rifa'); W.scrollTo(0,stato.y||0); avvisa(); }
+    function passo(){
+      if(i>=lista.length)return finito();
+      var r=lista[i], fino=ora()+Math.min(r.g||0,LUNGO), t0=nD();
+      (function avanza(){ if(corri(fino))return poi(avanza); if(ora()<fino)off+=fino-ora(); aspetta(); })();
+      function aspetta(){ var e=pronta(r);
+        if(e)return fai(e);
+        if(nD()-t0>6000){ console.warn('Indietro: passo '+(i+1)+' non ritrovato, mi fermo qui'); return chiudi(); }
+        if(corri())return poi(aspetta);
+        nS(aspetta,40); }
+      function fai(e){
+        if(r.k==='i'){ e.value=r.val; e.dispatchEvent(new Event('input',{bubbles:true})); registro.push(r); ultimoT=ora(); i++; return poi(passo); }
+        r.v.forEach(function(v){ var x=daPercorso(v[0]); if(!x||!('value' in x))return;
+          if(v[2]){ var c=v[1]==='✓'; if(x.checked!==c){ x.checked=c; x.dispatchEvent(new Event('change',{bubbles:true})); } }
+          else if(x.value!==v[1]){ x.value=v[1]; x.dispatchEvent(new Event('input',{bubbles:true})); x.dispatchEvent(new Event('change',{bubbles:true})); } });
+        if(r.k==='k')e.dispatchEvent(new KeyboardEvent('keydown',{key:r.key,bubbles:true,cancelable:true}));
+        else e.click();
+        registro.push(r); ultimoT=ora(); i++; poi(passo); }
+    }
+    passo();
+  }
+  if(rifo){ var via=function(){ nS(rifai,30); }; if(document.readyState==='complete')via(); else W.addEventListener('load',via); }
+})();
+</script><!-- /indietro-unico -->
+<title>Palestra di Unity 1 · Trova, sposta, cambia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Esercizio online Unity U5 «Palestra di Unity 2», dal foglio approvato Unity/Lezione 5/foglio-esercizi/test-U5-palestra-2.md; modello: esercizio-U5.html. Revisione ux-audit e controllori: DA FARE. */
+:root{--giallo:#FFC300;--crema:#F4F5E4;--scuro:#2C2C2C;--verde:#6E7C6D;--chiaro:#F7F7F7;--ok:#2E8B57;--no:#C0392B;--bordo:#B9BDB0;--mono:Consolas,"Courier New",monospace;--font:"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{background:#fff}
+body{margin:0;color:var(--scuro);font-family:var(--font);padding:16px}
+.pag{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:22px;margin:0;border-bottom:3px solid var(--giallo);padding-bottom:4px}
+#conta{font-size:13px;color:var(--verde);white-space:nowrap}
+#ricomincia{font-size:14px;padding:4px 10px;border:1px solid var(--verde);border-radius:6px;background:transparent;color:inherit;cursor:pointer;margin-left:8px}
+#sez{font-size:26px;font-weight:800;color:var(--scuro);border-left:6px solid var(--giallo);padding-left:10px}
+#sez:empty{display:none}
+#intro:empty,#domanda:empty,#scelte:empty,#desc:empty,#note:empty{display:none}
+/* prima la descrizione, poi le note (utente 27/11/2026, U5: "il riquadro giallo… sono note, non possono stare in alto. Dovresti mettere la descrizione in alto"; proposta A) */
+#desc{font-size:19px;font-weight:700;line-height:1.45;margin:4px 0 12px}
+#desc div{margin:3px 0}
+/* 3 righe e uno spazio, sempre (utente 27/11/2026: "Dopo 3 righe devi fare sempre uno spazio") */
+#desc div:nth-child(3n+4),#note li:nth-child(3n+4){margin-top:16px}
+#note{margin-top:22px;opacity:.95}
+#note .note-tit{font-weight:800;font-size:15px;margin-bottom:2px}
+#note .teoria{font-size:15px!important}
+#note .teoria li{font-size:15px!important}
+.teoria{background:#FFF8DC;border-left:5px solid var(--giallo);padding:10px 14px;font-size:19px;line-height:1.45;border-radius:0 6px 6px 0}
+.teoria ul{margin:0 0 0 20px;padding:0}
+.teoria li+li{margin-top:4px}
+#domanda{font-size:22px;font-weight:700;line-height:1.35}
+#domanda p{margin:0}
+#domanda p+p{margin-top:8px}
+#scelte{display:flex;gap:10px;flex-direction:column;align-items:flex-start}
+#scelte button{font-size:18px;padding:8px 16px;border:2px solid var(--scuro);border-radius:8px;background:var(--chiaro);color:var(--scuro);cursor:pointer;text-align:left}
+#scelte button.giusta,.r.giusta,.voce.giusta{background:#c8f0d4!important;border-color:var(--ok)!important}
+#scelte button.bloccata:disabled,button.r.bloccata:disabled{background:#E6E6E6!important;border:2px solid #BDBDBD!important;color:#6b6b6b!important;opacity:1!important;cursor:default}
+#scelte button.sbagliata,.r.sbagliata,.voce.sbagliata{background:#fbd5d0!important;border-color:var(--no)!important}
+#scelte button.sbagliata.cliccata{border-color:var(--no)!important;box-shadow:none!important}
+#scelte button.giusta.cliccata{border-color:var(--ok)!important;box-shadow:none!important}
+.pannello .voce.invita:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+.pannello button.voce.invita:not(:disabled){animation:invita-voce 1.2s ease-in-out infinite!important;transform:none!important}
+@keyframes invita-voce{50%{box-shadow:inset 0 0 0 3px #E08A00}}  /* mai rosso: il rosso si legge come «sbagliato» (controllore delle figure 28/11/2026) */
+button:focus-visible{outline:3px solid var(--giallo);outline-offset:2px}
+#esito{font-size:19px;min-height:28px;line-height:1.4;white-space:pre-line}
+#esito.ok{color:var(--ok)} #esito.no{color:var(--no)}
+.giusto-box{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0}
+.giusto-cerchio{width:76px;height:76px;border-radius:50%;background:#2E8B57;color:#fff;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:700}
+.giusto-t{font-size:26px;font-weight:800;color:#2E8B57}
+.giusto-p{font-size:19px;color:#2E8B57;text-align:center}
+.riga-btn{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font-size:18px;padding:9px 18px;border:2px solid transparent;border-radius:8px;font-weight:700;cursor:pointer}
+.btn-avanti,.primo{background:var(--giallo);color:var(--scuro)}
+.btn-aiuto{background:var(--chiaro);color:var(--scuro);border:2px solid var(--bordo)}
+.btn:disabled{cursor:default}
+/* scena disegnata + Inspector */
+.lavoro{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.lavoro .sc{flex:1 1 400px;min-width:0}
+.lavoro .lato{flex:0 1 270px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.barra{display:flex;justify-content:center;background:#D6D6D6;border:1px solid #9a9a9a;border-bottom:0;border-radius:6px 6px 0 0;padding:4px}
+.play{font:700 16px var(--font);padding:3px 16px;border:1px solid #8a8a8a;border-radius:4px;background:#EDEDED;color:#2C2C2C}
+.play.acceso{background:#3B7DDD;color:#fff;border-color:#2b5fae}
+button.play{cursor:pointer}
+button.play:disabled{cursor:default;visibility:hidden}   /* o si clicca o non c'è (utente 30/11/2026): spento non si vede */
+button.play.acceso:disabled{color:#fff}
+button.play.pulsa:not(:disabled){background:#FFC300;border:2px solid #2C2C2C;color:#2C2C2C;font-size:18px;padding:5px 22px;animation:invita 1s ease-in-out infinite}
+/* la didascalia sta sopra la freccia rossa: la freccia passa dietro le parole e non le copre (controllore delle figure, 27/11/2026) */
+#didasc{position:relative;z-index:52;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+#didasc .codice{text-shadow:none}
+.pannello i,.ispettore .tit i,.np,#intro i,#desc i,#note i,#domanda i,#didasc i,#esito i,#scelte i{font-style:italic;color:#1F5FB0}
+svg.scena{display:block;width:100%;height:auto;border:1px solid #9a9a9a;border-radius:0 0 6px 6px;background:#EAF4FF}
+.didasc{font-size:19px;font-weight:700;min-height:28px;line-height:1.35}
+.ispettore{border:1px solid #9a9a9a;border-radius:6px;background:#C8C8C8;font-size:17px;color:#2C2C2C;overflow:hidden}
+.ispettore .tit{background:#A9A9A9;padding:4px 10px;font-weight:700;font-size:15px}
+.ispettore .h{background:#BDBDBD;padding:5px 10px;font-weight:700;border-top:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a}
+.ispettore .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 10px;width:100%;border:2px solid transparent;background:transparent;font:inherit;color:inherit;text-align:left}
+button.r{cursor:pointer;border:2px dashed #8a8a8a;margin:3px 0;border-radius:4px;background:#D9D9D9}
+.ispettore .r.evid{background:#FFF3B0}
+.ispettore .v{white-space:nowrap;background:#E9E9E9;border:1px solid #8a8a8a;border-radius:3px;min-width:64px;padding:0 6px;font-family:var(--mono);text-align:right}
+.ispettore .r.evid .v{border:2px solid var(--giallo);font-weight:700}
+.casella{width:18px;height:18px;border:2px solid #555;border-radius:3px;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;line-height:1}
+.casella.on::after{content:"✓"}
+.pannello{border:1px solid #9a9a9a;border-radius:6px;background:#E2E2E2;font-size:17px;overflow:hidden}
+.pannello .tit{background:#A9A9A9;padding:4px 10px;font-weight:700;font-size:15px}
+.voce{display:block;width:100%;text-align:left;font:inherit;color:#2C2C2C;padding:5px 10px;border:2px solid transparent;background:transparent}
+button.voce{cursor:pointer;border:2px dashed #8a8a8a;margin:2px 0;border-radius:4px;background:#EDEDED}
+.voce.evid{background:#FFF3B0}
+.voce.blu{color:#1F5FB0;font-weight:600}
+.cubetto{display:inline-block;width:13px;height:13px;background:#3B7DDD;border:1px solid #1F5FB0;margin-right:6px;vertical-align:-1px}
+.codice{background:#1E1E1E;color:#D4D4D4;border-radius:8px;padding:12px 16px;overflow:hidden}
+.codice .l{font-family:var(--mono);font-size:26px;white-space:pre;line-height:1.5}
+.ty{color:#4EC9B0}.num{color:#B5CEA8}.kw{color:#569CD6}
+.finale{text-align:center;padding:20px 0}
+.finale .grande{font-size:48px;font-weight:700;color:var(--ok)}
+/* l'area dove si clicca la risposta (Inspector, Hierarchy, Project) si illumina finché il ragazzo non clicca (utente 26/11/2026, U5: "devi far illuminare tutta quanta l'area dell'inspector, così lui capisce quale riga deve cliccare") */
+.pezzo-on{background:#FFC300;color:#2C2C2C!important;border-radius:3px;padding:0 3px}
+.pezzo-on span{color:#2C2C2C!important}
+.cerchia{outline:4px solid #C62828;outline-offset:-3px}
+.area-invita{animation:area-invita 1.2s ease-in-out infinite;border-color:#FFC300!important;box-shadow:0 0 0 4px #FFC300}
+@keyframes area-invita{0%,100%{box-shadow:0 0 0 4px #FFC300}50%{box-shadow:0 0 0 7px rgba(255,195,0,.95),0 0 20px 10px rgba(255,170,0,.8)}}
+@media (prefers-reduced-motion:reduce){.area-invita{animation:none;box-shadow:0 0 0 4px rgba(255,195,0,.8)}}
+/* freccia che lampeggia sul valore che cambia (utente 26/11/2026, U5: "Tu devi indicare con una freccia che lampeggia il numero di mass… quando cambia in 500 devi far notare che… cambia in 500 e poi parte la roccia, tutto quanto lampeggiante") */
+.freccia-lamp{color:#C62828;font-weight:900;font-size:28px;line-height:1;margin-left:auto;margin-right:4px;animation:lampeggia .7s steps(1) infinite}
+.ispettore .v.lampeggia{animation:lampeggia-v .7s steps(1) infinite}
+/* casella: lampeggia solo il bordo, dentro resta com'è (spenta = bianca). Utente 27/11/2026: "Ti rendi conto che Istrigger è spento?" */
+.casella.lampeggia{animation:lampeggia-c .7s steps(1) infinite}
+@keyframes lampeggia-c{50%{box-shadow:0 0 0 4px #FFC300;border-color:#C62828}}
+@keyframes lampeggia{50%{opacity:.15}}
+@keyframes lampeggia-v{50%{background:#FFC300}}
+@media (prefers-reduced-motion:reduce){.freccia-lamp,.ispettore .v.lampeggia,.casella.lampeggia{animation:none}}
+@media (max-width:600px){.lavoro .lato{flex:1 1 100%}.didasc{font-size:17px}.teoria{font-size:17px}}
+/* stile della Palestra 2, prima dello stile unico */
+
+/* Palestra di Unity 2: pezzi nuovi (Hierarchy, Project, Inspector con caselle oggetto, trascinamento, ordine dei passi) */
+.uni{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 16px;align-items:start}  /* 16 px tra le colonne: le frecce a L passano nel mezzo, lontane dai bordi (revisore 29/11/2026) */
+.c-hier{grid-column:1;grid-row:1}.c-sc{grid-column:2;grid-row:1;min-width:0}.c-proj{grid-column:1;grid-row:2}.c-ins{grid-column:2;grid-row:2;min-width:0}
+@media (max-width:600px){.uni{grid-template-columns:minmax(0,1fr)}.c-sc{grid-row:1;grid-column:1}.c-hier{grid-row:2;grid-column:1}.c-proj{grid-row:3;grid-column:1}.c-ins{grid-row:4;grid-column:1}}
+.ins-vuoto{min-height:70px;background:#C8C8C8}
+.voce{display:flex;align-items:center;gap:0}
+.voce.sel{background:#CADCF7!important}
+.voce.sopra,button.voce.sopra{background:#3B7DDD!important;color:#fff!important;border:2px solid #1F5FB0!important}
+.voce.sopra i{color:#fff!important}
+.voce.rientro{padding-left:34px}
+.caret{font-size:13px;margin-right:4px;color:#555}
+.voce.lamp-rosso{border:2px solid #C0392B!important;animation:lamp-rosso .7s steps(1) infinite}
+@keyframes lamp-rosso{50%{background:#F5A69C}}
+.voce.vuoto,button.voce.vuoto{min-height:64px;background:transparent!important;border:2px dashed transparent!important}
+button.voce.vuoto.sopra{background:#CFE2FF!important;border-color:#3B7DDD!important}
+.ic-script{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;background:#5B7FA6;color:#fff;font:700 11px var(--font);border-radius:2px}
+.ic-mat{display:inline-block;width:15px;height:15px;margin-right:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#E8553B 45%,#8E2A1A);vertical-align:-2px}
+.ispettore .h.r{background:#BDBDBD;justify-content:flex-start;font-weight:700;border:0;border-top:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a;border-radius:0}
+.ispettore button.r.hr{background:#BDBDBD;justify-content:flex-start;font-weight:700;margin:2px 0}
+.ispettore .h.r .casella,.ispettore .hr .casella{margin-right:6px}
+.ispettore .v.obj{font-family:var(--font);font-size:15px;text-align:left;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-width:150px;background:#F2F2F2}
+.ispettore .v.obj::after{content:"◎";color:#555;margin-left:auto}
+.comp.cornice-gialla{outline:4px solid #FFC300;outline-offset:-4px}
+.comp.cornice-verde{outline:4px solid #2E8B57;outline-offset:-4px}
+.posto-vuoto{margin:6px 10px 10px;height:40px;border:2px dashed #C0392B;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#C0392B;font-size:28px;font-weight:900}
+.console{border:1px solid #9a9a9a;border-radius:6px;background:#F0F0F0;margin-top:6px;overflow:hidden}
+.console .tit{background:#A9A9A9;padding:3px 10px;font-weight:700;font-size:15px}
+.console .err{color:#C0392B;padding:5px 10px;font-family:var(--mono);font-size:13px;line-height:1.35}
+.menu-strip{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#EDEDED;border:1px solid #9a9a9a;border-bottom:0;padding:4px 8px;font-size:15px}
+.menu-strip span{padding:2px 8px;border-radius:3px;background:#fff;border:1px solid #bbb}
+.menu-strip span.on{background:#3B7DDD;color:#fff;border-color:#1F5FB0}
+.due-isp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+@media (max-width:600px){.due-isp{grid-template-columns:1fr}}
+.fantasma{position:fixed;z-index:70;pointer-events:none;background:#FFC300;border:2px solid #2C2C2C;border-radius:6px;padding:4px 10px;font:700 16px var(--font);color:#2C2C2C;transform:translate(-50%,-130%);box-shadow:0 4px 10px rgba(0,0,0,.25);white-space:nowrap;display:flex;align-items:center}
+.fantasma i{color:#1F5FB0}
+.preso{outline:3px solid #3B7DDD!important;outline-offset:1px}
+.chip-volo{position:absolute;z-index:62;pointer-events:none;background:#FFC300;color:#2C2C2C;font:700 15px var(--font);padding:1px 7px;border:2px solid #2C2C2C;border-radius:5px;transform:translate(8px,-50%);white-space:nowrap}  /* a destra della freccia: non copre le righe né «Project · Assets» (revisore 29/11/2026) */
+.chip-volo i{color:#1F5FB0}
+#domanda p:nth-child(3n+4){margin-top:18px}
+#ordine i{font-style:italic;color:#1F5FB0}
+/* Unity più vero (revisore 29/11/2026): nel disegno i nomi in nero normale (il blu in Unity vuol dire Prefab), icona dell'oggetto grigia */
+.pannello i,.ispettore i{font-style:normal!important;color:#2C2C2C!important}
+.voce.sopra i{color:#fff!important}
+.pannello .cubetto,.ispettore .cubetto{background:#EDEDED!important;border:1.5px solid #555!important}
+.ic-script{width:13px!important;height:16px!important;background:linear-gradient(225deg,#B5B5B5 0 4px,#fff 4px)!important;border:1.5px solid #4A4A4A;border-radius:1px!important;color:#2E6B2E!important;font:800 10px var(--font)!important}
+.voce.scena-r{font-weight:600}
+.ic-unity{display:inline-block;width:11px;height:11px;margin:0 7px 0 2px;border:2px solid #333;transform:rotate(45deg)}
+.voce.r1{padding-left:28px}.voce.rientro{padding-left:50px}
+.ispettore{background:#D6D6D6}
+.ispettore .r>span:first-child{color:#111;font-weight:500}
+.ispettore .ogg{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#CBCBCB;border:0;border-bottom:1px solid #9a9a9a;justify-content:flex-start}
+.ispettore .ogg .v.nomev{flex:1;text-align:left;font-family:var(--font);background:#F4F4F4;min-width:0}
+.ispettore .v.vec{display:inline-flex;align-items:center;gap:3px;background:transparent;border:0;padding:0;min-width:0}
+.vec .ax{font:600 13px var(--font);color:#333;margin-left:5px}
+.vec .num{color:#2C2C2C;background:#F4F4F4;border:1px solid #8a8a8a;border-radius:3px;min-width:44px;padding:0 5px;font-family:var(--mono);text-align:right}
+.ispettore .v.vec.lampeggia{animation:none}.ispettore .v.vec.lampeggia .num{animation:lampeggia-v .7s steps(1) infinite}
+.ispettore .r.evid .v.vec{border:0}.ispettore .r.evid .v.vec .num{border:2px solid var(--giallo);font-weight:700}
+.ispettore .v.obj.lamp-none{animation:lamp-none .7s steps(1) infinite}
+@keyframes lamp-none{50%{border-color:#C62828;box-shadow:0 0 0 3px #C62828}}
+.console .err{font-size:16px!important;font-weight:600;overflow-wrap:anywhere;background:#fff}
+.pannello button.voce.invita:not(:disabled){background:#fff!important;border:3px solid #FFC300!important;color:#2C2C2C!important}
+.voce.evid-b{outline:3px solid #FFC300;outline-offset:-3px}
+#scelte button.bloccata:disabled{background:#F4F4F4!important;border:2px dashed #7A7A7A!important;color:#2C2C2C!important}
+.nota{position:absolute;z-index:61;max-width:230px;background:#fff;border:3px solid #1F5FB0;border-radius:8px;padding:6px 10px;font:700 17px var(--font);line-height:1.3;color:#2C2C2C;box-shadow:0 3px 8px rgba(0,0,0,.2)}
+.nota i{font-style:italic;color:#1F5FB0}
+.nota.accanto{border-color:#C62828}
+.voce.lamp-giallo{border:2px solid #E0A800!important;animation:lamp-giallo .7s steps(1) infinite}
+@keyframes lamp-giallo{50%{background:#FFE58A}}
+.voce.qui{outline:3px dashed #1F5FB0!important;outline-offset:-4px;background:#E6F0FF!important}   /* blu: il rosso è per gli errori */
+path.freccia-luce{stroke-width:7;stroke:#E53935;filter:drop-shadow(0 0 5px #FFC300) drop-shadow(0 0 9px #FFC300) drop-shadow(0 0 12px #FFE066);animation:luce-freccia 1s ease-in-out infinite}
+@keyframes luce-freccia{50%{filter:drop-shadow(0 0 1px #FFC300)}}
+.titolo-caso{font:800 24px var(--font);color:#2C2C2C;margin:4px 0 10px;padding:6px 12px;background:#FFF3C4;border-left:6px solid #FFC300;border-radius:4px;display:flex;align-items:center;gap:14px}
+/* il cambio di caso si vede: titolo illuminato + freccia fucsia (sopra il giallo, scegli-colore.py) che lo indica, finché non si preme Avanti (utente 1/12/2026, Palestra di Unity 2: "Illuminalo, mettici una freccia, perché non si capisce che è cambiato qualcosa sulla pagina") */
+.titolo-caso.luce{animation:titolo-luce 1.2s ease-in-out infinite}
+@keyframes titolo-luce{0%,100%{box-shadow:0 0 0 3px #FFC300}50%{box-shadow:0 0 0 7px #FFC300,0 0 22px 8px rgba(255,170,0,.85)}}
+.freccia-titolo{flex:none;animation:freccia-titolo .9s ease-in-out infinite}
+@keyframes freccia-titolo{50%{transform:translateX(-10px)}}
+@media (prefers-reduced-motion:reduce){.titolo-caso.luce,.freccia-titolo{animation:none}}
+@media (prefers-reduced-motion:reduce){path.freccia-luce{animation:none}}
+#didasc{margin-top:14px;position:relative;z-index:65}  /* la scritta sta sopra la freccia */
+@media (max-width:600px){.nota{font-size:15px;max-width:200px}}
+#tasti .btn-perche{background:#fff!important;border:2px solid #2C2C2C!important;color:#2C2C2C!important;animation:none!important;box-shadow:none!important}  /* facoltativo: bianco, diverso da «Avanti ▶» */
+#tasti .btn-perche i{color:#1F5FB0}
+/* ordine dei passi (domanda 12) */
+.ordine{display:flex;flex-direction:column;gap:6px}
+.slot{display:flex;gap:10px;align-items:center;min-height:50px;border:2px dashed #8a8a8a;border-radius:8px;padding:4px 10px;background:#F7F7F7}
+.slot .n{font-weight:800;font-size:20px;min-width:28px}
+.slot.sopra{border-color:#3B7DDD;background:#CFE2FF}
+.slot.giusta{border:2px solid var(--ok);background:#c8f0d4}
+.slot.sbagliata{border:2px solid var(--no);background:#fbd5d0}
+.pezzo{font-size:18px;padding:6px 12px;border:2px solid var(--scuro);border-radius:8px;background:#fff;color:var(--scuro);cursor:pointer;text-align:left;flex:1}
+.pezzo.fermo{cursor:default}
+#scelte button.passo{touch-action:none}
+.nota.freccia-corta{background:transparent;border:0;box-shadow:none;padding:0;color:#C62828;font:900 30px var(--font);line-height:1;animation:lampeggia .7s steps(1) infinite}
+/* pezzi del giro 3 (revisori 29/11/2026) */
+
+
+.solo-tel{display:none}
+@media (max-width:600px){.solo-tel{display:block;color:#1F5FB0;font-weight:700}}
+.nota.in-riga{position:static;display:block;margin:4px 8px 6px;max-width:none;box-shadow:none}
+.due-isp.col{grid-template-columns:1fr;margin-top:8px}
+#menuU{position:relative;height:0}
+.mbar{position:absolute;left:0;top:0;z-index:20;display:flex;background:#E4E4E4;border:1px solid #8a8a8a;font-size:14px;white-space:nowrap}
+.mbar>span{padding:3px 9px}
+.mbar>span.on,.mtendina div.on{background:#3B7DDD;color:#fff}
+.mtendina{position:absolute;z-index:21;background:#F4F4F4;border:1px solid #777;box-shadow:2px 3px 8px rgba(0,0,0,.3);min-width:120px;font-size:14px;white-space:nowrap}
+.mtendina div{padding:3px 12px;display:flex;justify-content:space-between;gap:16px}
+@media (max-width:600px){.mbar,.mtendina{font-size:13px}.mbar>span{padding:3px 6px}}
+</style>
+<style id="u1">
+/* Unity 1 */
+.schede{position:absolute;left:8px;display:flex;gap:4px}.barra{position:relative}
+.tab{font:600 14px var(--font);padding:2px 12px;border:1px solid #9a9a9a;border-radius:4px 4px 0 0;background:#C9C9C9;color:#2C2C2C}
+.tab.su{background:#F2F2F2}
+button.play{position:relative}
+button.play:disabled::after{content:'▶';visibility:visible;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:1px 14px;border-radius:3px;font-size:17px;color:#2C2C2C}
+button.play.acceso:disabled::after{background:#3B7DDD;color:#fff}
+button.play.acceso,button.play.acceso.invita{background:#3B7DDD!important;color:#fff!important}
+.trovata{margin:2px auto;width:70%;padding:4px 8px;background:#CFE0FB;border:2px solid #3B7DDD;border-radius:4px;font:600 15px var(--font)}
+button.play.invita:not(.acceso):not(.pulsa){background:#D6D6D6!important;color:#2C2C2C!important;border:3px solid #FFC300!important}
+.caselle-assi{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0;font:700 22px var(--font);color:#2C2C2C;background:#EDEDED;border-radius:8px;padding:6px}
+.caselle-assi[hidden]{display:none}
+.caselle-assi .ax{margin-left:12px;font-weight:800}.ax-x{color:#C62828}.ax-y{color:#1B5E20}.ax-z{color:#0D47A1}
+.caselle-assi .num{display:inline-block;min-width:56px;text-align:center;background:#fff;color:#2C2C2C;border:1px solid #8a8a8a;border-radius:4px;padding:1px 6px}
+.piano svg.scena{border-radius:8px}
+.zona-clic{cursor:pointer}
+.zona-giusta{outline:4px solid #2E9E4A!important;outline-offset:2px;background-color:rgba(46,158,74,.12)}
+.zona-sbagliata{outline:4px solid #C0392B!important;outline-offset:2px;background-color:rgba(192,57,43,.12)}
+#svg g.contorno > g > rect:first-child,#svg g.contorno > g > polygon{stroke:#F08A00!important;stroke-width:3.5!important}
+.ic-cart{margin-right:6px}.ic-veic{display:inline-block;width:18px;height:11px;border-radius:3px;background:#D9443A;border:1.5px solid #2C2C2C;margin-right:6px;vertical-align:middle}
+.add-comp{margin:10px auto 4px;width:70%;text-align:center;font:600 15px var(--font);padding:5px;border:1px solid #8a8a8a;border-radius:4px;background:#EDEDED;color:#2C2C2C}
+.cerca-comp{margin:4px auto;width:70%;padding:4px 8px;border:2px solid #3B7DDD;border-radius:4px;background:#fff;color:#2C2C2C;font:15px var(--font);min-height:24px}
+.casella-scrivi{width:54px;font:700 18px var(--font);padding:2px 4px;border:3px solid #FFC300;border-radius:4px;animation:riquadro-luce 1.4s ease-in-out infinite;background:#fff;color:#2C2C2C}
+.casella-scrivi.giusta{border-color:#2E9E4A;animation:none}.casella-scrivi.sbagliata{border-color:#C0392B;animation:none}
+.nota-fin .fr{color:#C62828;font-size:22px}
+@media (max-width:600px){.schede{left:3px;gap:2px}.tab{font-size:11px;padding:2px 5px}}
+.ispettore .v.vec.lampeggia .num:not(.lampeggia){animation:none!important}
+.ispettore .v.vec .num:empty::after,.ispettore .r>.v:empty::after{content:"|";color:#2C2C2C}
+.num.lampeggia{outline:3px solid #C62828;border-radius:3px;animation:riquadro-luce 1.2s ease-in-out infinite}
+</style><style id="stile-unico">
+/* STILE UNICO ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
+   python tools/stile-unico-esercizi.py (utente 23/11/2026, 4A: "Tutti gli esercizi devono avere un unico font
+   e un'unica size per le diverse sezioni"). Valori presi dalla 2A, il modello approvato. */
+:root{--su-font:"Segoe UI",Arial,sans-serif;--su-mono:Consolas,"Courier New",monospace}
+body,h1,h2,h3,p,button,.lezione,.pallino,.traccia,.missione,.domanda p,#domanda,.esito,#esito,.conta,#conta,.esploratore,.espl,.ev-nota,.sim-stato{font-family:var(--su-font)!important}
+pre.codice,.codice pre,pre.codice input.casella,.codice input,code.in{font-family:var(--su-mono)!important}
+/* 1 titolo dell'esercizio */
+h1{font-size:22px!important}
+/* 2 riga «Esercizio online · Lezione» e pallini dei livelli */
+.lezione,.pallino{font-size:14px!important}
+/* 3 titolo del livello */
+.livello h2{font-size:20px!important}
+/* 4 traccia: il testo sopra e sotto il codice */
+.traccia,.missione,.righe,.lista,.ev-nota{font-size:19px!important;font-weight:400!important;line-height:1.45!important}
+/* 5 domanda */
+.domanda p,#domanda{font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+/* 5b tutto il testo della domanda (titolo, lista, frase, codice) uguale e sulla stessa riga
+   (utente 23/11/2026, 3A: "qua transparency vuol dire trasparenza, poi metti in minuscolo questa roba qua, poi dopo i pulsanti sono di nuovo giganti") */
+.domanda{display:block!important;font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+.domanda>*+*{margin-top:8px}
+.domanda ul,.domanda li,.domanda .punti{font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+.domanda ul{margin:4px 0 20px;padding-left:28px} /* utente 23/11/2026, 3A: "Dare uno spazio… poi fai spazio, poi la moneta… sennò in un blocco di testo non si riesce a leggere" */
+.domanda code.in{display:inline!important;font-size:.95em!important}
+.domanda .conta{display:table!important;margin-left:auto!important}
+.domanda .scelte{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px}
+/* 6 risposte da cliccare: piccole e uguali in tutte le domande */
+.scelte button,#scelte button{font-size:18px!important;font-weight:400!important;padding:7px 14px!important;min-height:0!important}
+/* 7 riscontro dopo la risposta */
+.esito,#esito{font-size:19px!important;line-height:1.4!important}
+/* 8 codice */
+html body pre.codice,html body pre.codice.lungo,html body .codice pre{font-size:26px}  /* senza !important: il codice troppo lungo si rimpicciolisce da solo */
+html body pre.codice input.casella,html body .codice input{font-size:24px}
+/* 9 Esploratore */
+.esploratore li,.espl .r{font-size:18px!important}
+/* 10 pulsanti (Controlla, Aiuto, Avanti, Gioca) */
+button:not(.pallino),.btn{font-size:18px!important}
+/* 11 contatore «Domanda 1 di 1» */
+.conta,#conta{font-size:13px!important}
+/* telefono */
+@media (max-width:600px){
+  h1{font-size:19px!important}
+  .livello h2{font-size:17px!important}
+  .domanda p,#domanda,.domanda,.domanda ul,.domanda li,.domanda .punti{font-size:19px!important}
+  .traccia,.missione,.righe,.lista,.ev-nota,.esito,#esito{font-size:17px!important}
+  html body pre.codice,html body pre.codice.lungo,html body .codice pre{font-size:clamp(11px,3.9vw,19px)}
+  html body pre.codice input.casella,html body .codice input{font-size:clamp(11px,3.7vw,18px)}
+}
+
+/* 12 contrasto: il pulsante giallo resta giallo con testo scuro anche con il tema scuro
+   (utente 24/11/2026, 6A: "La scritta scura su sfondo scuro non funziona."; controllo: node tools/controlla-contrasto.mjs) */
+button.primo,button.primo.invita,.sim-tasti button.gioca,.sim-tasti button.gioca.invita{background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+/* 13 «◀ Indietro» e «↺ Ricomincia» piccoli in alto a destra (utente 24/11/2026, 6A: "Come si fa a ritornare indietro?") */
+.nav-unica{position:fixed;top:8px;right:8px;z-index:60;display:flex;gap:6px}
+.nav-unica button{font:400 14px "Segoe UI",Arial,sans-serif!important;padding:4px 10px!important;min-height:0!important;border-radius:999px;border:1.5px solid #D9DBC8;background:#FFFFFF;color:#2C2C2C;cursor:pointer}
+.nav-unica button:disabled{opacity:.35;cursor:default}
+.nav-unica button:focus-visible{outline:3px solid #6E7C6D;outline-offset:2px}
+/* 14 niente pulsante per saltare la domanda (utente 24/11/2026, 6A: "leva questo passadopo, leva questo passadopo, leva questo passadopo. Li confondiamo solamente.") */
+.barra-salta{display:none!important}
+/* 15 «◀ Indietro» accanto al «↺ Ricomincia» della pagina, stesso aspetto (pagine Unity) */
+.nav-dentro{font-size:14px;padding:4px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer;margin-left:8px}.nav-dentro:disabled{opacity:.4;cursor:default}
+/* 16 SOLO i pulsanti gialli spenti (Guarda, Gioca, Avanti), le risposte restano come sono (utente 24/11/2026, 5A: "Ti ho chiesto solamente di quel cazzo di pulsante che dovevi cambiare, no tutto quanto."): grigio chiaro con scritta scura, si legge con tutti e due i temi (utente 24/11/2026, 5A, «▶ Guarda come legge» spento: "non si legge un cazzo qua" · "Non puoi mettere la scritta scura su sfondo scuro.") */
+button.primo:disabled,button.invita:disabled,.sim-tasti button:disabled{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;opacity:1!important;cursor:default}
+
+/* 17 il bottone da cliccare per andare avanti pulsa SEMPRE di giallo, anche se è l'unico (Inizia, Gioca, Salta su…, Avanti, Controlla); gli altri sono spenti, le risposte non pulsano (utente 24/11/2026, 7A: "Devi sempre indicare il bottone che devono cliccare… gioca, salta su asse 1, avanti, questi qua si devono sempre illuminare… in Roblox e in Unity, in tutte quante"; controllo: tools/controlla-frasi-esercizi.py) */
+button.primo:not(:disabled),button.avanti:not(:disabled),button.invita:not(:disabled){animation:invita 1.2s ease-in-out infinite}
+#avanti:not(:disabled),.btn-avanti:not(:disabled),.btn-prova:not(:disabled),.sim-tasti button.gioca:not(:disabled){animation:invita 1.2s ease-in-out infinite}
+@keyframes invita{50%{box-shadow:0 0 0 5px rgba(255,195,0,.9),0 0 12px 4px rgba(255,195,0,.45)}}  /* primo gradino LEGGERO, si vede ma non abbaglia; il bagliore forte (invita-forte) arriva solo dopo 10 secondi senza clic (utente 29/11/2026, 5B «Guarda come legge»: "è partito subito fortissimo… Quando deve partire il tasto a lampeggiare?"; prima: alone forte del 26/11 "manco si vede l'illuminazione") */
+@media (prefers-reduced-motion:reduce){button.primo:not(:disabled),button.avanti:not(:disabled),button.invita:not(:disabled),#avanti:not(:disabled),.btn-avanti:not(:disabled),.btn-prova:not(:disabled){animation:none;box-shadow:0 0 0 4px rgba(255,195,0,.6)}}
+
+/* 18 giallo pieno dei bottoni «invita» anche nel tema scuro; Aiuto spento (senza «invita») resta spento */
+button.invita:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+/* 19 la scelta cliccata ha sempre una piccola accensione: bordo giallo fermo (utente 24/11/2026, 7A); la mette navigazione-esercizi.js */
+.scelte button.cliccata,#scelte button.cliccata,.tipi button.cliccata,.opzioni button.cliccata{border-color:#FFC300!important;box-shadow:inset 0 0 0 1px #FFC300}
+/* 20 errori in rosso, mai giallo; giusto in verde (utente 24/11/2026: "Gli errori si scrivono in rosso… le cose giuste si fanno in verde") */
+.esito.aiuto{background:#FDECEA!important;color:#C0392B!important}
+/* 21 «Controlla» (.btn-prova) giallo pieno con scritta scura, anche nel tema scuro; spento: grigio (revisione 24/11/2026, 2A e U3A) */
+.btn-prova:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+.btn-prova:disabled{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;opacity:1!important;cursor:default}
+
+/* 20 BOTTONE UNICO (un solo bottone e nessuna risposta da scegliere), due gradini: illuminazione di prima; dopo 10 secondi senza clic (Unity 15) bagliore forte (utente 27/11/2026); niente scheda scura né mano (utente 28/11/2026: "la manina che oscura tutto, eccetera, quella la leviamo"); le classi le mette la navigazione unica */
+.bottone-unico{animation:invita 1.2s ease-in-out infinite}
+button.bottone-unico.unico-forte:not(:disabled){animation:invita-forte .9s ease-in-out infinite!important;position:relative;z-index:5}
+@keyframes invita-forte{0%,100%{box-shadow:0 0 0 8px #FFC300,0 0 24px 10px rgba(255,130,0,.95);transform:scale(1.08)}50%{box-shadow:0 0 0 10px #FFC300,0 0 30px 12px rgba(255,140,0,.95);transform:scale(1.14)}}
+/* 24 · il bottone che brilla sta lontano dalle scritte: il bagliore forte non le copre mai (utente 30/11/2026, 9A: "se brilla molto forte, va a coprire le scritte sopra, quindi il pulsante deve stare un po' più lontano dalle scritte… è una regola universale") */
+:has(> button.bottone-unico) > button{margin-top:36px!important;margin-bottom:16px!important}   /* anche i bottoni accanto (Controlla + Aiuto) si staccano, così restano allineati */
+/* risposte da scegliere dopo 15 secondi senza clic: tutte uguali, luce gialla che va e viene, nessuna in più delle altre (utente 28/11/2026) */
+button.risposte-richiamo:not(:disabled){animation:risposte-luce 1.4s ease-in-out infinite}
+@keyframes risposte-luce{0%,100%{box-shadow:0 0 0 0 rgba(255,195,0,0)}50%{box-shadow:0 0 0 5px #FFC300,0 0 18px 6px rgba(255,195,0,.8)}}
+@media (prefers-reduced-motion:reduce){button.risposte-richiamo:not(:disabled){animation:none;box-shadow:0 0 0 4px #FFC300}}
+@media (prefers-reduced-motion:reduce){button.bottone-unico.unico-forte:not(:disabled){animation:none!important;box-shadow:0 0 0 8px #FFC300,0 0 30px 14px rgba(255,140,0,.9)}}
+
+/* PRIMA SI SCRIVE, POI SI CONTROLLA: «Controlla» spento finché la casella è vuota (utente 29/11/2026, 5B: "Deve cominciare a illuminarsi solamente dopo che ha scritto il testo") */
+button.aspetta-scrittura,button.primo.aspetta-scrittura,button.invita.aspetta-scrittura{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;animation:none!important;box-shadow:none!important;transform:none!important;pointer-events:none;cursor:default}
+/* RIQUADRO DA CLICCARE: l'Esploratore in cui si deve cliccare una riga pulsa tutto di giallo finché non si clicca (utente 29/11/2026, 5B: "devi illuminare la finestra dell'esploratore, così capisce che deve andare a cliccare una di queste cose") */
+.esploratore.clic{outline:3px solid #FFC300;outline-offset:2px;animation:riquadro-luce 1.4s ease-in-out infinite}
+@keyframes riquadro-luce{0%,100%{box-shadow:0 0 0 0 rgba(255,195,0,0)}50%{box-shadow:0 0 0 6px rgba(255,195,0,.55),0 0 18px 6px rgba(255,195,0,.45)}}
+@media (prefers-reduced-motion:reduce){.esploratore.clic{animation:none;box-shadow:0 0 0 5px rgba(255,195,0,.6)}}
+/* 22 SCRITTE LEGGIBILI IN TUTTI E DUE I TEMI, valori misurati (skill colori-leggibili; utente 30/11/2026, 5B col tema scuro: "non si vede niente…
+   Cose del genere non devi più presentarmele… Metti dei controlli, metti dei blocchi"; blocco tools/controlla-luci-esercizi.py, scritte almeno 4,5:1).
+   Riga Script e riga Variabili dell'Esploratore: il blu #5C8CF0 col testo bianco era 3,2:1, #3A6BD9 è 5,0:1. Contatore: fondo chiaro fisso, così si legge
+   anche nelle pagine col tema scuro (prima grigio #6E7C6D, 4,4:1 sul bianco e 3,8:1 sul nero). */
+.esploratore li.script{background:#3A6BD9!important;color:#FFFFFF!important}
+.conta,#conta{background:#F4F5E4!important;color:#4E5A4D!important;border:1.5px solid #D9DBC8;border-radius:999px;padding:2px 10px}
+/* 23 O SI CLICCA O NON C'È (utente 30/11/2026, 5A, «▶ Guarda come legge» spento dopo l'animazione: "Questo sembra un pulsante cliccabile, ma non è cliccabile.
+   Quindi, cioè, o levi sto pulsante che non è cliccabile, oppure lo rendi cliccabile… Ma così non va bene"). Un bottone di azione già usato (Avanti, Controlla,
+   Gioca, Guarda…) sparisce; il posto resta, così la pagina non salta. «Guarda come legge» invece torna cliccabile come «▶ Guarda di nuovo» (classe secondario:
+   bottone normale, mai giallo, non conta come passo obbligato). Le risposte già date restano, con il rosso e il verde. Prima (24/11/2026) il bottone spento
+   restava grigio chiaro con la scritta scura. Blocco: tools/controlla-luci-esercizi.py. */
+button.primo:disabled,button.avanti:disabled,button.invita:disabled,.sim-tasti button:disabled,.btn-prova:disabled,.btn-avanti:disabled,#avanti:disabled{visibility:hidden!important}
+button.secondario,button.secondario:not(:disabled){background:transparent!important;border:1.5px solid currentColor!important;color:inherit!important;animation:none!important;box-shadow:none!important;transform:none!important}
+
+/* 25 nomi dentro i pulsanti gialli sempre scuri, anche nel tema scuro (azzurro sul giallo non si legge; utente 30/11/2026, 7A) */
+button.primo:not(.secondario) i,button.primo:not(.secondario) em,button.primo:not(.secondario) em.np,button.avanti:not(.secondario) i,button.avanti:not(.secondario) em,button.avanti:not(.secondario) em.np,button.invita:not(.secondario) i,button.invita:not(.secondario) em,button.invita:not(.secondario) em.np,button.bottone-unico:not(.secondario) i,button.bottone-unico:not(.secondario) em,button.bottone-unico:not(.secondario) em.np{color:#2C2C2C!important}
+/* 26 «◀ Indietro» dentro la pagina: spento = non c'è (o si clicca o non c'è, utente 30/11/2026) */
+.nav-dentro:disabled{visibility:hidden!important}
+/* 27 nomi in corsivo blu dentro i riquadri che restano chiari anche nel tema scuro (aiuto rosa): blu scuro, mai azzurro (#8AB4FF sul rosa = 1,8:1, 9A livello 2, 30/11/2026) */
+.esito.aiuto em.np,.esito.aiuto i,.esito.aiuto em{color:#1F5FB0!important}
+</style><!-- /stile-unico -->
+</head><body>
+<div class="pag">
+<header><h1>Palestra di Unity 1 · Trova, sposta, cambia</h1><div><span id="conta"></span><button id="ricomincia" type="button">↺ Ricomincia</button></div></header>
+<div id="sez"></div>
+<div id="intro"></div>
+<div id="desc"></div>
+<div id="vis"></div>
+<div id="domanda"></div>
+<div id="scelte"></div>
+<div id="esito" role="status"></div>
+<div class="riga-btn" id="tasti"><button id="rivedi" class="btn btn-aiuto" type="button" hidden>↺ Rivedi</button><button id="avanti" class="btn btn-avanti" type="button" hidden>Avanti ▶</button></div>
+<div id="note"></div>
+</div>
+<span class="play" id="segnaleAnim" style="display:none" aria-hidden="true"></span>
+
+
+<script>
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+let GEN = 0;                                   /* cambia a ogni schermata: le animazioni vecchie si fermano */
+const vivo = g => g === GEN;
+const pausa = (ms, g) => new Promise(r => setTimeout(r, ms));
+function tween(ms, f, g){ return new Promise(r => { const t0 = performance.now();
+  (function k(t){ if(!vivo(g)) return r(); const p = Math.min(1, (t - t0) / ms); f(p); if(p < 1) requestAnimationFrame(k); else r(); })(t0); }); }
+const ease = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
+function el(tag, a, padre){ const e = document.createElementNS(NS, tag); for(const k in a) e.setAttribute(k, a[k]); if(padre) padre.appendChild(e); return e; }
+const mescola = a => { a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const teoria = righe => '<div class="teoria"><ul>' + righe.map(r => '<li>' + r + '</li>').join('') + '</ul></div>';
+
+function scriviEsito(ok, msg){ const e = $('#esito');
+  const m = /^Giusto[!:.]?\s*/.exec(msg || '');
+  if(ok && m){ let resto = msg.slice(m[0].length); resto = resto.charAt(0).toUpperCase() + resto.slice(1);
+    e.innerHTML = '<div class="giusto-box"><div class="giusto-cerchio">✓</div><div class="giusto-t">Giusto!</div>' + (resto ? '<div class="giusto-p">' + resto + '</div>' : '') + '</div>'; }
+  else e.innerHTML = msg || '';
+  e.className = msg ? (ok ? 'ok' : 'no') : ''; }
+
+/* ---------- la finestra di Unity: Hierarchy, Scene con ▶ Play, Project, Inspector ---------- */
+function unity(o){ o = o || {};
+  $('#vis').innerHTML = `<div class="uni"><div class="c-hier" id="hier"></div><div class="c-sc"><div class="barra"><button type="button" class="play" id="play" disabled>▶ Play</button></div><div id="menuU"></div>
+    <svg class="scena" id="svg" viewBox="0 0 640 240" role="img" aria-label="scena del gioco"></svg>
+    ${o.console ? '<div class="console" id="console" hidden><div class="tit">Console</div><div class="err">⛔ UnassignedReferenceException: The variable tronco of Trappola has not been assigned.</div></div>' : ''}</div>
+    <div class="c-proj" id="proj"></div><div class="c-ins" id="ins"></div></div><div id="extra"></div><div class="didasc" id="didasc"></div>`;
+  const s = $('#svg');
+  const d = el('defs', {}, s);
+  const lg = el('linearGradient', {id:'cielo', x1:0, y1:0, x2:0, y2:1}, d);
+  el('stop', {offset:0, 'stop-color':'#CFE6FF'}, lg); el('stop', {offset:1, 'stop-color':'#F4FAFF'}, lg);
+  el('rect', {x:0, y:0, width:640, height:240, fill:'url(#cielo)', id:'sfondo'}, s);
+  return s; }
+const play = on => { const p = $('#play'); if(p) p.classList.toggle('acceso', on); };
+const didasc = t => { const d = $('#didasc'); if(d) d.innerHTML = t ? '<span id="dtxt">' + t + '</span>' : ''; };
+function fase(t){ togliFrecce(); didasc(t); }
+const segnale = on => { const s = $('#segnaleAnim'); if(s) s.classList.toggle('acceso', on); };   /* acceso finché la figura dopo la risposta non ha finito */
+const TEL = () => innerWidth <= 600;
+const guardaScena = () => { const s = $('#svg'); if(!s) return; const r = s.getBoundingClientRect(); if(r.top < 0 || r.bottom > innerHeight) s.scrollIntoView({block:'center', behavior:'instant'}); };
+const tornaEsito = () => { const e = $('#esito'); if(!e || !e.textContent) return; const r = e.getBoundingClientRect(); if(r.top < 0 || r.bottom > innerHeight) e.scrollIntoView({block:'center', behavior:'smooth'}); };
+const capt = (x, t) => fase(t ? (x.sbagliata ? 'Ecco la risposta giusta. ' : '') + t : '');
+
+/* Hierarchy: lista di {k, n, cls, rientro, caret}; o.clic = true oppure le chiavi che sono pulsanti */
+function hier(lista, o){ o = o || {}; const cl = k => o.clic === true || (Array.isArray(o.clic) && o.clic.includes(k));
+  let h = '<div class="pannello"><div class="tit">Hierarchy</div><div class="voce scena-r"><span class="caret">▾</span><span class="ic-unity"></span>Prototype 1</div>';
+  lista.forEach(v => { if(typeof v === 'string') v = {k:v}; const n = v.n || v.k, tag = cl(v.k) ? 'button' : 'div';
+    h += `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="voce${v.rientro ? ' rientro' : ' r1'}${v.cls ? ' ' + v.cls : ''}" data-k="${v.k}" id="h-${v.k}">${v.caret ? '<span class="caret">▾</span>' : ''}<span class="cubetto"></span><i>${n}</i></${tag}>`; });
+  const tv = cl('vuoto') ? 'button' : 'div';
+  h += `<${tv} ${tv === 'button' ? 'type="button" ' : ''}class="voce vuoto" data-k="vuoto" id="h-vuoto" aria-label="spazio vuoto della Hierarchy"></${tv}>`;
+  $('#hier').innerHTML = h + '</div>'; }
+/* Project: lista di {k, tipo:'script'|'mat'} */
+function proj(lista, o){ o = o || {}; const cl = k => o.clic === true || (Array.isArray(o.clic) && o.clic.includes(k));
+  let h = '<div class="pannello"><div class="tit">Project · Assets</div>';
+  lista.forEach(v => { const tag = cl(v.k) ? 'button' : 'div', ic = v.tipo === 'mat' ? '<span class="ic-mat"></span>' : '<span class="ic-script">#</span>';
+    h += `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="voce" data-k="p-${v.k}" id="p-${v.k}">${ic}<i>${v.k}</i></${tag}>`; });
+  $('#proj').innerHTML = h + '</div>'; }
+/* Inspector: comps = [{h, k, spunta, on, clic, cornice, righe:[{k, n, v, obj, clic} | {k, n, spunta, on, clic}]}] */
+const VEC = /^-?[\d.]+, -?[\d.]+, -?[\d.]+$/;
+const vecHTML = v => v.split(', ').map((n, i) => `<span class="ax">${'XYZ'[i]}</span><span class="num">${n}</span>`).join('');
+function isp(nome, comps, o, dove){ o = o || {}; const d = $(dove || '#ins'); if(!d) return;
+  if(!nome){ d.innerHTML = '<div class="ispettore"><div class="tit">Inspector</div><div class="ins-vuoto"></div></div>'; return; }
+  let h = `<div class="ispettore"><div class="tit">Inspector</div><div class="r ogg" data-k="nome"><span class="cubetto"></span><span class="casella on"></span><span class="v nomev">${nome}</span></div>`;
+  comps.forEach(c => { h += `<div class="comp${c.cornice ? ' cornice-' + c.cornice : ''}" data-c="${c.k || ''}">`;
+    const cas = c.spunta ? `<span class="casella${c.on ? ' on' : ''}"></span>` : '';
+    h += c.clic ? `<button type="button" class="r hr" data-k="${c.k}">${cas}<span>${c.h}</span></button>` : `<div class="h r" data-k="${c.k || ''}">${cas}<span>${c.h}</span></div>`;
+    (c.righe || []).forEach(r => { const tag = r.clic ? 'button' : 'div';
+      h += `<${tag} class="r" data-k="${r.k}"${r.clic ? ' type="button"' : ''}><span>${r.n}</span>` + (r.spunta ? `<span class="casella${r.on ? ' on' : ''}"></span>` : VEC.test(r.v) ? `<span class="v vec">${vecHTML(r.v)}</span>` : `<span class="v${r.obj ? ' obj' : ''}">${r.v}</span>`) + `</${tag}>`; });
+    h += '</div>'; });
+  if(o.vuoto) h += '<div class="posto-vuoto" id="postoVuoto"><span>✖</span></div>';
+  d.innerHTML = h + '</div>'; }
+function riga(k, cosa){ const r = document.querySelector(`.r[data-k="${k}"]`); if(!r) return;
+  if('evid' in cosa) r.classList.toggle('evid', cosa.evid);
+  if('on' in cosa){ const c = r.querySelector('.casella'); if(c) c.classList.toggle('on', cosa.on); }
+  if('v' in cosa){ const v = r.querySelector('.v'); if(v){ if(v.classList.contains('vec') && VEC.test(cosa.v)) v.innerHTML = vecHTML(cosa.v); else v.textContent = cosa.v;
+    if(v.classList.contains('lamp-none') && !/None/.test(cosa.v)){ v.classList.remove('lamp-none'); v.classList.add('lampeggia'); } } } }
+/* freccia rossa che lampeggia sul valore che cambia (utente 26/11/2026, U5) */
+function freccia(sel, on){ const r = document.querySelector(sel); if(!r) return; let f = r.querySelector('.freccia-lamp');
+  const c = r.querySelector('.casella'), v = r.querySelector('.v') || (c && c !== r.firstElementChild ? c : null);   /* intestazione con la spunta all'inizio (Mesh Renderer): la freccia va in fondo, la riga non si sposta (revisore 29/11/2026) */
+  if(on && !f){ f = document.createElement('span'); f.className = 'freccia-lamp'; f.setAttribute('aria-hidden', 'true'); f.textContent = '➜'; r.insertBefore(f, v || null); }
+  if(!on && f) f.remove();
+  if(on && !TEL() && largo() && $('#dtxt') && $('#dtxt').textContent.trim() && $('#dtxt').textContent.length < 110 && !document.querySelector('.nota')){ const t = $('#dtxt').innerHTML; didasc(''); notaSinistra(t, sel, GEN); }   /* la scritta sta accanto alla freccia (utente 29/11/2026) */
+  /* la casella che dice None lampeggia con il bordo rosso (revisore 29/11/2026) */
+  if(v && v.classList.contains('v')){ const none = v.classList.contains('obj') && /None/.test(v.textContent); v.classList.toggle('lampeggia', on && !none); v.classList.toggle('lamp-none', on && none); }
+  if(v && v.classList.contains('casella')) v.classList.toggle('lampeggia', on); }
+const RS = k => `.r[data-k="${k}"]`;
+const sel = k => { document.querySelectorAll('#hier .voce').forEach(v => v.classList.toggle('sel', v.dataset.k === k)); };
+
+/* componenti veri di Unity */
+const TR = (pos, sca) => ({h:'Transform', k:'tr', righe:[{k:'pos', n:'Position', v:pos || '0, 0, 0'}, {k:'rot', n:'Rotation', v:'0, 0, 0'}, {k:'sca', n:'Scale', v:sca || '1, 1, 1'}]});
+const MR = on => ({h:'Mesh Renderer', k:'mr', spunta:true, on:on !== false});
+const BOX = (trig, on) => ({h:'Box Collider', k:'bc', spunta:true, on:on !== false, righe:[{k:'trig', n:'Is Trigger', spunta:true, on:!!trig}, {k:'siz', n:'Size', v:'1, 1, 1'}]});
+const CAPS = () => ({h:'Capsule Collider', k:'cc', spunta:true, on:true});
+const SPH = mat => ({h:'Sphere Collider', k:'sc', spunta:true, on:true, righe:[{k:'trig', n:'Is Trigger', spunta:true, on:false}, {k:'mat', n:'Material', v:mat || 'None (Physics Material)', obj:true}, {k:'rad', n:'Radius', v:'0.5'}]});
+const RIG = c => ({h:'Rigidbody', k:'rb', cornice:c, righe:[{k:'mass', n:'Mass', v:'1'}, {k:'grav', n:'Use Gravity', spunta:true, on:true}, {k:'kin', n:'Is Kinematic', spunta:true, on:false}]});
+const SCRIPT = (nome, campi, c) => ({h:nome + ' (Script)', k:'s-' + nome, spunta:true, on:true, cornice:c, righe:[{k:'script', n:'Script', v:nome, obj:true}].concat(campi || [])});
+const PONTE = c => [TR('0, 0, 0', '8, 0.5, 2'), MR(), BOX(false)].concat(c ? [SCRIPT('Crollo', null, 'gialla')] : []);
+const ZONA = (v, clic, c) => [TR(), MR(false), BOX(true), SCRIPT('Trappola', [{k:'tronco', n:'Tronco', v:v || 'None (Rigidbody)', obj:true, clic}], c)];
+const PALLA = mat => [TR('0, 5, 0'), MR(), RIG(), SPH(mat)];
+const chiuso = c => Object.assign({}, c, {righe:[]});   /* riquadro con solo il titolo: figura più bassa */
+const MINI = v => { isp('Tronco2', [chiuso(TR()), MR(), CAPS(), chiuso(RIG(v === false ? undefined : 'verde'))], {}, '#insT2');   /* nella domanda niente verde: regalerebbe la risposta (revisore 29/11/2026) */ isp('Cartello', [chiuso(TR()), MR(), chiuso(BOX(false))], {}, '#insCa'); };
+const ZB = st => [TR(st.pos || '0, 0, 0', st.sca || '1, 1, 1'), MR(st.mr), BOX(st.trig)].concat(st.script ? [SCRIPT('Scatto', [{k:'barile', n:'Barile', v:st.barile || 'None (Rigidbody)', obj:true}], st.cs)] : []);
+
+/* ---------- frecce rosse sopra la pagina (dal testo o da una finestra a un'altra) ---------- */
+function strato(){ let s = $('#strato'); const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
+  if(!s){ s = document.createElementNS(NS, 'svg'); s.id = 'strato';
+    s.innerHTML = '<defs><marker id="mv" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#C62828"/></marker><marker id="mvL" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="30" markerHeight="30" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#E53935" stroke="#FFC300" stroke-width="1"/></marker></defs>';
+    document.body.appendChild(s); }
+  s.setAttribute('style', `position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none;z-index:60;overflow:visible`); return s; }
+function togliFrecce(){ const s = $('#strato'); if(s) s.remove(); document.querySelectorAll('.chip-volo, .nota').forEach(e => e.remove()); document.querySelectorAll('.evid-b').forEach(e => e.classList.remove('evid-b'));
+  const ex = $('#extra'); if(ex) ex.style.height = ''; }
+let LARGO = innerWidth; addEventListener('resize', () => { if(innerWidth !== LARGO){ LARGO = innerWidth; const x = SEQ[passo]; if(x && x.tipo === 'anim') mostra(); else togliFrecce(); } });  /* sul telefono la barra del browser cambia solo l'altezza: le frecce restano */
+const rett = t => { if(typeof t === 'string') t = document.querySelector(t); if(typeof t === 'function') t = t(); if(!t) return null; if(t.getBoundingClientRect) t = t.getBoundingClientRect(); return {x:t.left + scrollX, y:t.top + scrollY, w:t.width || 0, h:t.height || 0}; };
+function bordo(r, tx, ty, m){ const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = tx - cx, dy = ty - cy; if(!r.w && !r.h) return [cx, cy];
+  const k = Math.min(Math.abs(dx) > .01 ? (r.w / 2 + m) / Math.abs(dx) : 1e9, Math.abs(dy) > .01 ? (r.h / 2 + m) / Math.abs(dy) : 1e9); return k >= 1 ? [cx, cy] : [cx + dx * k, cy + dy * k]; }
+/* punto della scena (coordinate del disegno) come bersaglio di una freccia */
+const punto = (x, y, w, h) => () => { const s = $('#svg'); if(!s) return null; const m = s.getScreenCTM(); if(!m) return null;
+  const a = new DOMPoint(x, y).matrixTransform(m), b = new DOMPoint(x + (w || 0), y + (h || 0)).matrixTransform(m); return {left:a.x, top:a.y, width:b.x - a.x, height:b.y - a.y}; };
+/* freccia rossa tratteggiata che parte da «da» e arriva su «a»; o.chip = nome che viaggia sulla freccia; o.ferma = si ferma prima, con il cerchio rosso barrato */
+/* percorsi che passano fuori dalle righe (revisore 29/11/2026): nello spazio tra le colonne e sotto l'Inspector */
+const largo = () => innerWidth > 600 && !!$('#hier') && !!$('#ins');
+const gapX = () => { const h = $('#hier').getBoundingClientRect(), i = $('#ins').getBoundingClientRect(); return (h.right + i.left) / 2 + scrollX; };
+const viaSu = (A, B) => { const gx = gapX(); return [[A.x + A.w - 6, A.y + A.h / 2], [gx, A.y + A.h / 2], [gx, B.y + B.h / 2], [B.x + B.w - 26, B.y + B.h / 2]]; };   /* dal Project alla riga della Hierarchy */
+const viaLato = (A, B) => viaCasella(A, B);   /* casella Material: come le altre caselle, entra da sotto e la punta si ferma fuori dal testo (revisore 29/11/2026: copriva la riga Is Trigger e la «N» di None) */
+const viaCasella = (A, B) => { const gx = gapX(), I = rett('#ins .ispettore'), yb = I.y + I.h + 14, xe = B.x + 12;                              /* dalla riga alla casella, entra da sotto */
+  return [[A.x + A.w * .62, A.y + A.h / 2], [gx, A.y + A.h / 2], [gx, yb], [xe, yb], [xe, B.y + B.h + 10]]; };   /* punta grande 30, sporge 6: si ferma 4 sotto la casella, mai sopra la «N» di None */
+/* freccia rossa tratteggiata da «da» ad «a»; o.via = percorso; o.inizio / o.fine = punti fissi; o.chip = nome che viaggia; o.ferma = si ferma prima, con il cerchio rosso barrato */
+async function vola(da, a, g, o){ o = o || {}; const A = o.inizio ? null : rett(da), B = rett(a); if((!A && !o.inizio && !o.pts) || !B || !vivo(g)) return;
+  if(o.evid && typeof da === 'string'){ const e = $(da); if(e) e.classList.add('evid-b'); }
+  let pts;
+  if(o.pts) pts = o.pts;
+  else if(o.via && largo() && A) pts = o.via(A, B);
+  else { const ca = A ? [A.x + A.w / 2, A.y + A.h / 2] : o.inizio, cb = [B.x + B.w / 2, B.y + B.h / 2];
+    const [x0, y0] = o.inizio || bordo(A, cb[0], cb[1], 2), [x1, y1] = o.fine || bordo(B, ca[0], ca[1], 5);
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, off = o.dritta ? 0 : Math.min(60, L * .22), cx = (x0 + x1) / 2 - (y1 - y0) / L * off, cy = (y0 + y1) / 2 + (x1 - x0) / L * off;
+    pts = []; for(let i = 0; i <= 30; i++){ const p = i / 30; pts.push([(1-p)*(1-p)*x0 + 2*(1-p)*p*cx + p*p*x1, (1-p)*(1-p)*y0 + 2*(1-p)*p*cy + p*p*y1]); } }
+  const seg = [0]; for(let i = 1; i < pts.length; i++) seg.push(seg[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const tot = seg[seg.length - 1] || 1;
+  const fino = L => { const out = [pts[0]]; for(let i = 1; i < pts.length; i++){ if(seg[i] <= L){ out.push(pts[i]); continue; } const t = (L - seg[i - 1]) / ((seg[i] - seg[i - 1]) || 1); out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]); break; } return out; };
+  const s = strato(), path = el('path', {fill:'none', stroke:'#C62828', 'stroke-width':4, 'stroke-dasharray':'9 6', 'stroke-linecap':'round', 'stroke-linejoin':'round'}, s);
+  const luce = o.luce || LUCE || !!o.scritta; if(luce) path.classList.add('freccia-luce');
+  let chip = null; if(o.chip){ chip = document.createElement('div'); chip.className = 'chip-volo'; chip.innerHTML = '<i>' + o.chip + '</i>'; document.body.appendChild(chip); }
+  if(!o.scritta && o.via && !TEL() && largo() && $('#dtxt') && $('#dtxt').textContent.trim()){ o.scritta = $('#dtxt').innerHTML; didasc(''); }   /* nessuna scritta sotto la scena quando c'è una freccia (utente 29/11/2026) */
+  if(o.scritta) scrittaAccanto(o.scritta, pts, !!o.via);
+  const fin = o.ferma || 1; let ult = pts[0]; const TI = rett('#ins .ispettore .tit');
+  await tween(o.ms || 1500, p => { const q = fino(tot * p * fin); ult = q[q.length - 1]; path.setAttribute('d', 'M' + q.map(c => c[0] + ' ' + c[1]).join(' L'));
+    if(chip){ chip.style.left = ult[0] + 'px'; chip.style.top = ult[1] + 'px';
+      /* il nome che viaggia non copre il titolo «Inspector» (revisore 29/11/2026) */
+      chip.style.visibility = TI && ult[1] > TI.y - 16 && ult[1] < TI.y + TI.h + 16 && ult[0] + 8 < TI.x + TI.w && ult[0] + 160 > TI.x ? 'hidden' : ''; } }, g);
+  if(!vivo(g)){ if(chip) chip.remove(); return; }
+  if(fin < 1){ const [x, y] = ult; el('circle', {cx:x, cy:y, r:16, fill:'#fff', stroke:'#C62828', 'stroke-width':5}, s); el('line', {x1:x - 11, y1:y + 11, x2:x + 11, y2:y - 11, stroke:'#C62828', 'stroke-width':5}, s); if(chip) chip.remove(); }
+  else { path.setAttribute('marker-end', luce ? 'url(#mvL)' : 'url(#mv)'); if(chip) chip.remove(); } }
+/* la scritta di una freccia sta accanto alla freccia, mai sotto la scena (utente 29/11/2026: "Se c'è una freccia rossa, non devi scrivere sotto… La scritta deve stare a fianco alla freccia rossa.")
+   computer: nella colonna di sinistra, accanto al tratto verticale, nello spazio libero tra Hierarchy e Project o sotto Project; telefono: accanto a metà freccia */
+let LUCE = false;
+function scrittaAccanto(testo, pts, via){ const n = document.createElement('div'); n.className = 'nota accanto'; n.innerHTML = testo; document.body.appendChild(n);
+  const W = document.documentElement.clientWidth + scrollX; let x, y;
+  if(via && largo()){ const gx = gapX(), H = rett('#hier .pannello') || rett('#hier'), P = rett('#proj') || rett('#proj .pannello');
+    n.style.maxWidth = Math.max(120, gx - 12 - H.x) + 'px'; const w = n.offsetWidth, h = n.offsetHeight;
+    const ys = pts.map(q => q[1]), yT = Math.min(...ys), yB = Math.max(...ys);
+    const zA = [H.y + H.h + 8, P.y - 8], zB = [P.y + P.h + 8, P.y + P.h + 8 + h];
+    const z = (zA[1] - zA[0] >= h && Math.min(zA[1], yB) - Math.max(zA[0], yT) > 10) ? zA : zB;
+    const c = (Math.max(z[0], yT) + Math.min(z[1], yB)) / 2; y = Math.max(z[0], Math.min(c - h / 2, z[1] - h)); x = gx - 12 - w;
+    const ex = $('#extra'), U = rett('.uni'); if(ex && !ex.innerHTML && y + h + 12 > U.y + U.h) ex.style.height = (y + h + 12 - U.y - U.h) + 'px'; }
+  else { const m = pts[Math.floor(pts.length / 2)], w = n.offsetWidth, h = n.offsetHeight; x = Math.max(4, Math.min(m[0] + 16, W - w - 4)); y = m[1] - h / 2; }
+  n.style.left = x + 'px'; n.style.top = y + 'px'; }
+/* dopo il crollo: frecce luminose sul riquadro dello script e sul personaggio caduto (utente 29/11/2026: "Devi fare una cazzo di freccia rossa che indica… che lo script crollo sta dentro l'inspector di ponte e quindi il ponte è caduto… non puoi pretendere che lo capisca da solo l'utente. Belle frecce luminose") */
+async function spiegaCrollo(g){ const c = document.querySelector('.comp[data-c="s-Crollo"]'); if(c) c.classList.add('cornice-gialla'); LUCE = true;
+  try { await notaSinistra('Lo script <i>Crollo</i> è dentro l\'<i>Inspector</i> di <i>Ponte</i>.', '.comp[data-c="s-Crollo"]', g); if(!vivo(g)) return;
+    await pausa(500, g); if(!vivo(g)) return;
+    await nota('Quindi <i>Ponte</i> crolla e il personaggio cade nel fiume.', punto(284, 160, 32, 44), g, {at:[500, 200]}); } finally { LUCE = false; } }
+/* scritta nella colonna di sinistra, alla stessa altezza della cosa, con la freccia che entra da sinistra; telefono: sotto l'Inspector */
+async function notaSinistra(testo, a, g){ if(!largo()) return nota(testo, a, g); const B = rett(a), H = rett('#hier .pannello') || rett('#hier'); if(!B || !H || !vivo(g)) return;
+  const gx = gapX(), n = document.createElement('div'); n.className = 'nota'; n.innerHTML = testo; n.style.maxWidth = (testo.replace(/<[^>]+>/g, '').length > 60 ? gx - 14 - H.x : Math.min(165, gx - 14 - H.x)) + 'px'; document.body.appendChild(n);
+  const w = n.offsetWidth, h = n.offsetHeight, x = H.x, P = rett('#proj') || H; let y = B.y + B.h / 2 - h / 2;
+  if(y < P.y + P.h + 8 && y + h > H.y) y = P.y + P.h + 8;   /* mai sopra le righe di Hierarchy e Project (revisore 29/11/2026) */
+  n.style.left = x + 'px'; n.style.top = y + 'px'; const yi = Math.max(y + 10, Math.min(y + h - 10, B.y + B.h / 2));
+  await vola(null, a, g, {ms:700, dritta:true, inizio:[x + w + 2, yi], fine:[B.x - 4, B.y + B.h / 2]}); }
+/* freccia dalla scritta sotto la scena alla cosa di cui parla: parte dall'inizio della scritta e arriva sul lato della cosa */
+/* la coda parte sopra la scritta e va dritta: non passa mai sopra le parole (revisore 29/11/2026) */
+function indica(a, g){ const d = rett('#dtxt'), B = rett(a); if(!d || !B) return Promise.resolve();
+  if(!TEL() && largo()){ const t = $('#dtxt').innerHTML; didasc(''); return notaSinistra(t, a, g); }   /* la scritta sta accanto alla freccia, mai sotto la scena (utente 29/11/2026) */
+  if(TEL()){ const f = document.createElement('div'); f.className = 'nota freccia-corta'; f.textContent = '➜'; document.body.appendChild(f);
+    const cv = typeof a === 'string' && document.querySelector(a + ' > .v'), C = cv ? rett(cv) : null;
+    f.style.left = (C ? C.x - 34 : Math.max(2, B.x - 4)) + 'px'; f.style.top = (B.y + Math.min(B.h, 40) / 2 - 16) + 'px'; return Promise.resolve(); }   /* telefono: freccia corta che lampeggia, sul bordo sinistro della cosa */
+  const sotto = B.y > d.y + d.h;
+  if(sotto && (!TEL() || ($('#domanda') && $('#domanda').textContent.trim()))) return Promise.resolve();  /* telefono: niente freccia sopra la domanda */
+  const x0 = d.x + 30, y0 = sotto ? d.y + d.h + 8 : d.y - 8, sinistra = B.x > x0 + 60;
+  return vola(null, a, g, {ms:700, dritta:true, inizio:[x0, y0], fine: sinistra ? [B.x - 4, B.y + B.h / 2] : [B.x + B.w + 4, B.y + B.h / 2]}); }
+/* scritta-freccia vicino alla cosa indicata (revisore 29/11/2026): o.at = punto della scena dove sta la scritta; o.lato 'destra' = a destra del pannello; altrimenti sotto l'Inspector, la punta entra nella cosa da sotto */
+async function nota(testo, a, g, o){ o = o || {}; const B = rett(a); if(!B || !vivo(g)) return;
+  const n = document.createElement('div'); n.className = 'nota'; n.innerHTML = testo; document.body.appendChild(n);
+  const w = n.offsetWidth, h = n.offsetHeight, W = document.documentElement.clientWidth + scrollX; let x, y, ini, fin;
+  if(o.riga && (!largo() || TEL())){ n.classList.add('in-riga'); n.innerHTML = '▲ ' + testo; const r = $(a); r.after(n); return; }   /* telefono: la scritta sotto la riga, dentro la Hierarchy */
+  if(o.sotto && largo()){ const P = rett(o.sotto); n.style.maxWidth = (P.w - 6) + 'px'; const w2 = n.offsetWidth, h2 = n.offsetHeight, gx = gapX();
+    x = P.x; y = P.y + P.h + 22; n.style.left = x + 'px'; n.style.top = y + 'px';
+    const ex = $('#extra'); const U = rett('.uni'); if(ex && !ex.innerHTML && y + h2 + 12 > U.y + U.h) ex.style.height = (y + h2 + 12 - U.y - U.h) + 'px';
+    await vola(null, a, g, {ms:900, pts:[[x + w2 / 2, y - 2], [x + w2 / 2, y - 12], [gx, y - 12], [gx, B.y + B.h / 2], [B.x + B.w - 26, B.y + B.h / 2]]}); return; }
+  if(o.at){ const q = punto(o.at[0], o.at[1])(); x = q.left + scrollX - w / 2; y = q.top + scrollY - h / 2; x = Math.max(4, Math.min(x, W - w - 4)); }
+  else if(o.lato === 'destra'){ const P = rett(o.pannello); x = P.x + P.w + 34; y = B.y + B.h / 2 - h / 2;
+    if(x + w > W - 4){ x = Math.max(4, W - w - 4); y = P.y + P.h + 12; ini = [x + 20, y]; fin = [B.x + B.w - 30, B.y + B.h - 4]; }
+    else { ini = [x, y + h / 2]; fin = [B.x + B.w - 30, B.y + B.h / 2]; } }
+  else { const P = rett(o.pannello || '#ins .ispettore'), xe = B.x + 14; y = P.y + P.h + 30; x = Math.max(4, Math.max(P.x, Math.min(xe - 30, P.x + P.w - w, W - w - 4))); ini = [xe, y]; fin = [xe, B.y + B.h + 8];
+    const ex = $('#extra'); if(ex && !ex.innerHTML) ex.style.height = (h + 44) + 'px'; }
+  n.style.left = x + 'px'; n.style.top = y + 'px';
+  if(o.at){ const N = {x, y, w, h}, cb = [B.x + B.w / 2, B.y + B.h / 2]; ini = bordo(N, cb[0], cb[1], 3); fin = bordo(B, x + w / 2, y + h / 2, 5); }
+  await vola(null, a, g, {ms:700, inizio:ini, fine:fin, dritta:!o.at}); }
+
+
+/* il testo resta finché il ragazzo preme Avanti, mai un'attesa a tempo (utente 26/11/2026, U5) */
+function aspettaAvanti(g){ return new Promise(r => { if(!vivo(g)) return r(); const b = document.createElement('button'); b.type = 'button'; b.id = 'btnContinua'; b.className = 'btn btn-avanti'; b.textContent = 'Avanti ▶';
+  $('#tasti').insertBefore(b, $('#avanti')); b.scrollIntoView({block:'nearest', behavior:'smooth'});
+  const t = setInterval(() => { if(!vivo(g)){ clearInterval(t); b.remove(); r(); } }, 200); b.onclick = () => { clearInterval(t); b.remove(); r(); }; }); }
+/* ▶ Play illuminato: si va avanti solo con il clic */
+function premiPlay(g){ return new Promise(r => { const p = $('#play'); if(!p || !vivo(g)) return r(); p.disabled = false; p.classList.add('pulsa'); p.scrollIntoView({block:'nearest', behavior:'smooth'});
+  const t = setInterval(() => { if(!vivo(g)){ clearInterval(t); r(); } }, 200); p.onclick = () => { clearInterval(t); p.disabled = true; p.classList.remove('pulsa'); r(); }; }); }
+async function scrivi(k, testo, g){ riga(k, {v:''}); await pausa(400, g); for(let i = 1; i <= testo.length && vivo(g); i++){ riga(k, {v:testo.slice(0, i)}); await pausa(200, g); } }
+
+/* scritta nella scena con una freccia sull'oggetto (utente 27/11/2026, U5: "Gli umani tendono a non leggere le scritte, tendono a guardare le grafiche") */
+function etichetta(s, x, y, testoEt, xF, yF, dim){ const g = el('g', {}, s);
+  const t = el('text', {x, y, 'text-anchor':'middle', 'font-size':dim || (TEL() ? 22 : 16), 'font-weight':700, fill:'#2C2C2C', stroke:'#fff', 'stroke-width':4, 'paint-order':'stroke', 'stroke-linejoin':'round'}, g);
+  testoEt.split(/(<i>.*?<\/i>)/).filter(Boolean).forEach(p => { const it = /^<i>/.test(p); const sp = el('tspan', it ? {'font-style':'italic', fill:'#1F5FB0'} : {}, t); sp.textContent = p.replace(/<\/?i>/g, ''); });
+  const mete = xF === undefined ? [] : Array.isArray(xF) ? xF : [[xF, yF]];
+  let b = {x:x - 40, y:y - 14, width:80, height:18}; try { const bb = t.getBBox(); if(bb.width) b = bb; } catch(e){}
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  mete.forEach(([tx, ty]) => { const dx = tx - cx, dy = ty - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const k = Math.min(Math.abs(dx) > .01 ? (b.width / 2 + 3) / Math.abs(dx) : 1e9, Math.abs(dy) > .01 ? (b.height / 2 + 3) / Math.abs(dy) : 1e9);
+    const sx = cx + dx * k, sy = cy + dy * k, bx = tx - ux * 10, by = ty - uy * 10;
+    g.insertBefore(el('line', {x1:sx, y1:sy, x2:bx, y2:by, stroke:'#2C2C2C', 'stroke-width':2.5}), t);
+    g.insertBefore(el('polygon', {points:`${tx},${ty} ${bx - uy * 6},${by + ux * 6} ${bx + uy * 6},${by - ux * 6}`, fill:'#2C2C2C'}), t); });
+  return g; }
+function ret(o, k, ...a){ if(o[k]) o[k].remove(); o[k] = etichetta(...a); return o[k]; }
+function muovi(g, x, y, rot){ if(g._in){ g.setAttribute('transform', `translate(${x} ${y})`); g._in.setAttribute('transform', rot ? `rotate(${rot}${g._perno || ''})` : ''); }
+  else g.setAttribute('transform', `translate(${x} ${y})` + (rot ? ` rotate(${rot})` : '')); }
+/* ---------- pezzi disegnati della Unity 1: la strada ---------- */
+/* UNICI versi degli assi, uguali in ogni scena (utente 2/12/2026): X = destra (orizzontale), Y = su (verticale), Z = lontano (obliqua in su a destra) */
+const ZD = [.87, -.49];
+/* punto a terra della strada: X metri a destra, Z metri avanti */
+const PS = (X, Z) => [150 + X * 16 + Z * 4.4 * ZD[0], 250 + Z * 4.4 * ZD[1]];
+/* punto di un oggetto: l = pixel avanti (Z), w = pixel a destra (X), h = pixel in alto (Y) */
+const Q3 = (l, w, h) => (l * ZD[0] + w) + ',' + (l * ZD[1] - h);
+const faccia = (g, punti, fill, bordo) => el('polygon', {points:punti.map(p => Q3(...p)).join(' '), fill, stroke:bordo || '#2C2C2C', 'stroke-width':2, 'stroke-linejoin':'round'}, g);
+/* scatola vista da dietro, un po' dall'alto: faccia dietro, fianco destro, sopra */
+function scatola(g, l0, l1, w, h0, h1, c){ faccia(g, [[l0,-w,h0],[l0,w,h0],[l0,w,h1],[l0,-w,h1]], c[0], c[3]);
+  faccia(g, [[l0,w,h0],[l1,w,h0],[l1,w,h1],[l0,w,h1]], c[1], c[3]); faccia(g, [[l0,-w,h1],[l0,w,h1],[l1,w,h1],[l1,-w,h1]], c[2], c[3]); }
+function strada(sc){ sc.setAttribute('viewBox', '0 -25 640 340'); const s = el('g', {'data-sfondo':'strada'}, sc); el('rect', {x:0, y:-25, width:640, height:340, fill:'#C3E09C'}, s);
+  /* strada ritagliata al bordo del disegno: le forme che escono contano per i controlli di sovrapposizione */
+  const linea = (X, z0, z1, c, extra) => { const [x1, y1] = PS(X, z0), [x2, y2] = PS(X, z1); el('line', Object.assign({x1, y1, x2, y2, stroke:c, 'stroke-width':3}, extra || {}), s); };
+  el('polygon', {points:'0,276 534,-25 640,-25 640,33 139,315 0,315', fill:'#C4C8CD'}, s);
+  linea(0, -30, 127, '#8A8F96', {'stroke-dasharray':'22 16'}); linea(-6.3, -11, 127, '#E8E8E8'); linea(6.3, -30, 101, '#E8E8E8'); }
+function auto(s, nome, camion){ const g = el('g', {}, s); const gi = el('g', {}, g); g._in = gi; const L = camion ? 40 : 32, W = camion ? 21 : 19, H = camion ? 25 : 14;
+  [-L + 12, L - 12].forEach(l => faccia(gi, [[l-8,W+2,0],[l+8,W+2,0],[l+8,W+2,9],[l-8,W+2,9]], '#2C2C2C'));
+  const c = camion ? ['#256340', '#2F7D4F', '#3F9663'] : ['#B5362D', '#D9443A', '#E8665C'];
+  scatola(gi, -L, L, W, 3, 3 + H, c);
+  scatola(gi, camion ? 12 : -12, camion ? L - 2 : 12, W - 4, 3 + H, 12 + H, ['#BFE0F5', '#A5D0EC', c[2]]);
+  [-W + 6, W - 6].forEach(w => faccia(gi, [[-L,w-3,8],[-L,w+3,8],[-L,w+3,12],[-L,w-3,12]], '#FFE27A'));
+  if(nome) etichetta(g, -50, -H - 30, '<i>' + nome + '</i>');
+  return g; }
+function cassaAlto(s, nome){ const g = el('g', {}, s); g._ombra = faccia(g, [[-18,-21,0],[-18,21,0],[18,21,0],[18,-21,0]], 'rgba(0,0,0,.45)', 'none');
+  const gi = el('g', {}, g); g._in = gi;
+  scatola(gi, -13, 13, 15, 0, 28, ['#C8935A', '#A9753F', '#DDB07C', '#7A5230']);
+  el('path', {d:'M' + Q3(-13,-15,0) + ' L' + Q3(-13,15,28) + ' M' + Q3(-13,15,0) + ' L' + Q3(-13,-15,28), stroke:'#7A5230', 'stroke-width':2, fill:'none'}, gi);
+  if(nome){ g._et = etichetta(gi, 0, -52, '<i>' + nome + '</i>'); }
+  return g; }
+/* mette l'ostacolo nel punto (X, Y, Z): Y lo alza, l'ombra resta giù */
+function posa(o, X, Y, Z){ o.pos = [X, Y, Z]; const g = o.ob, [px, py] = PS(X, Z), t = `translate(${px} ${py})`; g.setAttribute('transform', t); if(o.assi) o.assi.setAttribute('transform', t);
+  g._in.setAttribute('transform', Y ? `translate(0 ${-Y * 14})` : ''); g._ombra.style.display = Y ? '' : 'none'; }
+async function scivola(o, a, b, g){ await tween(900, p => { const q = ease(p); posa(o, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q); }, g); }
+function scenaStrada(o){ o = o || {}; const s = unity(); strada(s); const r = {s};
+  if(o.assi){ r.assi = assiScena(s); gizmo(s, 0, 598, 13, .68); }
+  r.ob = cassaAlto(s, 'Obstacle'); posa(r, 0, 0, o.z === undefined ? 25 : o.z);
+  r.car = auto(s, o.auto === false ? null : (o.nome || 'Vehicle')); muovi(r.car, ...PS(0, 0)); if(o.auto === false) r.car.style.display = 'none';
+  return r; }
+/* il veicolo corre: v = metri al secondo; si ferma a fine strada */
+async function corsa(o, v, g, fino){ fino = fino || 100; const ms = Math.min(5000, fino / v * 1000); play(true); await pausa(400, g); if(!vivo(g)) return;
+  await tween(ms, p => muovi(o.car, ...PS(0, fino * p)), g); await pausa(400, g); }
+/* urto: leggero = l'ostacolo vola via lontano; pesante = il veicolo lo spinge piano; senza Rigidbody = passa attraverso */
+async function urto(o, tipo, g){ play(false); const z0 = o.pos[2]; muovi(o.car, ...PS(0, 0)); posa(o, 0, 0, z0); o.ob._in.setAttribute('transform', ''); play(true); await pausa(400, g); if(!vivo(g)) return;
+  const zc = z0 - 13;
+  if(tipo === 'attraverso'){ await tween(2200, p => muovi(o.car, ...PS(0, 100 * p)), g); }
+  else { await tween(1100, p => muovi(o.car, ...PS(0, zc * p)), g); if(!vivo(g)) return;
+    if(tipo === 'vola') await tween(1300, p => { muovi(o.car, ...PS(0, zc + 25 * p)); o.ob.setAttribute('transform', `translate(${PS(-4 * Math.sin(p * 3), z0 + 50 * ease(p)).join(' ')})`); o.ob._in.setAttribute('transform', `rotate(${p * 360} 0 -14)`); }, g);
+    else await tween(1600, p => { muovi(o.car, ...PS(0, zc + 8 * p)); o.ob.setAttribute('transform', `translate(${PS(0, z0 + 8 * p).join(' ')})`); }, g); }
+  await pausa(500, g); }
+
+/* la telecamera vista di lato e accanto la finestra Game: più grande la Rotation X, più guarda in giù */
+function scenaCamera(){ const s = unity(); const r = {s};
+  el('rect', {x:0, y:0, width:640, height:240, fill:'#EAF4FF'}, s);
+  el('rect', {x:0, y:196, width:330, height:44, fill:'#8BB36A'}, s); el('rect', {x:0, y:192, width:330, height:8, fill:'#8A8F96'}, s);
+  const car = el('g', {}, s); el('rect', {x:-24, y:-16, width:48, height:16, rx:5, fill:'#D9443A', stroke:'#2C2C2C', 'stroke-width':2}, car); el('circle', {cx:-14, cy:0, r:5, fill:'#2C2C2C'}, car); el('circle', {cx:14, cy:0, r:5, fill:'#2C2C2C'}, car); car.setAttribute('transform', 'translate(170 192)');
+  r.cono = el('path', {fill:'rgba(255,195,0,.25)', stroke:'#C99A00', 'stroke-width':1.5}, s);
+  const cam = el('g', {}, s); el('rect', {x:-16, y:-11, width:32, height:22, rx:3, fill:'#4D4D4D'}, cam); el('rect', {x:16, y:-6, width:10, height:12, fill:'#4D4D4D'}, cam); cam.setAttribute('transform', 'translate(60 120)'); r.cam = cam;
+  etichetta(s, 60, 92, '<i>Main Camera</i>');
+  /* la Game */
+  el('rect', {x:356, y:28, width:268, height:180, fill:'#fff', stroke:'#2C2C2C', 'stroke-width':2}, s);
+  const t = el('text', {x:364, y:22, 'font-size':15, 'font-weight':700, fill:'#2C2C2C'}, s); t.textContent = 'Game';
+  const cp = el('clipPath', {id:'clipGame'}, el('defs', {}, s)); el('rect', {x:357, y:29, width:266, height:178}, cp);
+  r.game = el('g', {'clip-path':'url(#clipGame)'}, s);
+  angolo(r, 0); return r; }
+function angolo(r, a){ r.a = a; const rad = a * Math.PI / 180, L = 320;
+  const p = d => [60 + Math.cos(rad + d) * L, 120 + Math.sin(rad + d) * L];
+  const [x1, y1] = p(-.32), [x2, y2] = p(.32); r.cono.setAttribute('d', `M60 120 L${x1} ${y1} L${x2} ${y2} Z`);
+  r.cam.setAttribute('transform', `translate(60 120) rotate(${a})`);
+  const hz = Math.max(31, Math.min(205, 118 - a * 3.1)); const G = r.game; G.innerHTML = '';
+  el('rect', {x:357, y:29, width:266, height:178, fill:'#CFE6FF'}, G);
+  el('rect', {x:357, y:hz, width:266, height:210 - hz, fill:'#8BB36A'}, G);
+  const k = Math.max(.2, Math.min(1, (205 - hz) / 150)), w = 40 + 160 * k;
+  el('polygon', {points:`${490 - 6},${hz} ${490 + 6},${hz} ${490 + w},210 ${490 - w},210`, fill:'#8A8F96'}, G);
+  if(hz < 190){ const cy = hz + (210 - hz) * .65, cw = 14 + 40 * k; el('rect', {x:490 - cw / 2, y:cy - cw * .3, width:cw, height:cw * .6, rx:3, fill:'#D9443A', stroke:'#2C2C2C', 'stroke-width':1.5}, G); } }
+async function giraCamera(r, a, b, g){ await tween(1200, p => angolo(r, a + (b - a) * ease(p)), g); }
+
+/* componenti della Unity 1 */
+const TRF = (pos, rot) => ({h:'Transform', k:'tr', righe:[{k:'pos', n:'Position', v:pos || '0, 0, 0'}, {k:'rot', n:'Rotation', v:rot || '0, 0, 0'}, {k:'sca', n:'Scale', v:'1, 1, 1'}]});
+const RIGM = (m, c) => ({h:'Rigidbody', k:'rb', cornice:c, righe:[{k:'mass', n:'Mass', v:m || '1'}, {k:'grav', n:'Use Gravity', spunta:true, on:true}, {k:'kin', n:'Is Kinematic', spunta:true, on:false}]});
+const PC = (sp, c) => ({h:'Player Controller (Script)', k:'pc', spunta:true, on:true, cornice:c, righe:[{k:'script', n:'Script', v:'PlayerController', obj:true}, {k:'speed', n:'Speed', v:sp || '5'}]});
+const BOXC = () => ({h:'Box Collider', k:'bc', spunta:true, on:true});
+const VEH = o => { o = o || {}; return [TRF('0, 0, 0'), BOXC()].concat(o.rb ? [RIGM(o.mass || '1000', o.crb)] : []).concat(o.pc ? [PC(o.speed, o.cpc)] : []); };
+const OBS = o => { o = o || {}; return [TRF(o.pos || '0, 0, 25'), BOXC()].concat(o.rb ? [RIGM(o.mass || '50', o.crb)] : []); };
+/* una casella del vettore (0 = X, 1 = Y, 2 = Z): la freccia la indica, il numero lampeggia */
+function asse(k, i, on){ const r = document.querySelector(RS(k)); if(!r) return; const n = r.querySelectorAll('.num')[i]; if(n) n.classList.toggle('lampeggia', on); }
+async function scriviAsse(k, i, testo, g){ const r = document.querySelector(RS(k)); if(!r) return; const n = r.querySelectorAll('.num')[i]; if(!n) return;
+  n.textContent = ''; await pausa(350, g); for(let j = 1; j <= testo.length && vivo(g); j++){ n.textContent = testo.slice(0, j); await pausa(220, g); } }
+async function scriviV(k, testo, g){ riga(k, {v:''}); await pausa(350, g); for(let j = 1; j <= testo.length && vivo(g); j++){ riga(k, {v:testo.slice(0, j)}); await pausa(220, g); } }
+/* Project con cartelle, veicoli e script */
+function projU(percorso, lista, o){ o = o || {}; const cl = k => o.clic === true || (Array.isArray(o.clic) && o.clic.includes(k));
+  let h = `<div class="pannello"><div class="tit">Project · ${percorso}</div>`;
+  lista.forEach(v => { const tag = cl(v.k) ? 'button' : 'div', ic = v.tipo === 'cartella' ? '<span class="ic-cart">📁</span>' : v.tipo === 'veicolo' ? '<span class="ic-veic"></span>' : '<span class="ic-script">#</span>';
+    h += `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="voce" data-k="p-${v.k}" id="p-${v.k}">${ic}<i>${v.k}</i></${tag}>`; });
+  $('#proj').innerHTML = h + '</div>'; }
+const VEICOLI = [{k:'Veh_Car', tipo:'veicolo'}, {k:'Veh_Truck', tipo:'veicolo'}, {k:'Veh_Bus', tipo:'veicolo'}];
+const SCRIPTS = [{k:'PlayerController', tipo:'script'}];
+const CARTELLE = [{k:'Course Library', tipo:'cartella'}, {k:'Scenes', tipo:'cartella'}, {k:'Scripts', tipo:'cartella'}];
+const H3 = (o) => [{k:'MainCamera', n:'Main Camera'}, {k:'Vehicle'}, {k:'Obstacle'}].map(v => Object.assign(v, o || {}));
+/* il pulsante Add Component in fondo all'Inspector */
+function addComp(){ const i = $('#ins .ispettore'); if(i && !$('#addComp')) i.insertAdjacentHTML('beforeend', '<div class="add-comp" id="addComp">Add Component</div><div class="cerca-comp" id="cercaComp" hidden><span class="lente">🔍</span><span id="cercaT"></span></div>'); }
+/* schede Scene e Game sopra la scena */
+function schede(attiva){ const b = $('.barra'); if(!b || $('#tabScene')) return; b.insertAdjacentHTML('afterbegin', '<span class="schede"><span class="tab" id="tabScene" data-z="scene">Scene</span><span class="tab" id="tabGame" data-z="game">Game</span></span>');
+  $('#tab' + (attiva || 'Scene')).classList.add('su'); }
+
+/* ---------- livello 1: trovare le finestre (ogni cosa del disegno risponde al clic) ---------- */
+const ZONE = {hier:'la Hierarchy', ins:'l\'Inspector', proj:'la Project', scene:'la Scene', game:'la scheda Game', play:'il pulsante Play', Obstacle:'la riga <i>Obstacle</i>', Vehicle:'la riga <i>Vehicle</i>', MainCamera:'la riga <i>Main Camera</i>'};
+function unityIntera(o){ o = o || {}; const r = scenaStrada(); hier(H3(), {}); projU('Assets', CARTELLE); isp(o.isp || null, o.comps || []); schede(o.tab);
+  return r; }
+function zoneCliccabili(x, giustaK, perche){ const giusta = {t:ZONE[giustaK].replace(/<[^>]+>/g, ''), why:perche};
+  const mappa = {'#hier .pannello':'hier', '#ins .ispettore':'ins', '#proj .pannello':'proj', '#svg':'scene', '#tabGame':'game', '#tabScene':'scene', '#play':'play'};
+  Object.entries(mappa).forEach(([s, k]) => { const e = $(s); if(e) e.dataset.z = k; });
+  document.querySelectorAll('#hier .voce[data-k]').forEach(v => { if(ZONE[v.dataset.k]) v.dataset.z = v.dataset.k; });
+  const pl = $('#play'); if(pl) pl.disabled = false;
+  const zs = [...document.querySelectorAll('[data-z]')]; zs.forEach(z => { z.classList.add('zona-clic'); z.setAttribute('role', 'button'); z.tabIndex = 0; });
+  let chiusa = false;
+  const clic = e => { if(chiusa) return; const z = e.target.closest('[data-z]'); if(!z) return; e.stopPropagation(); chiusa = true; const k = z.dataset.z, ok = k === giustaK;
+    const gz = zs.find(q => q.dataset.z === giustaK); giusta.b = gz;
+    zs.forEach(q => { q.classList.remove('zona-clic'); q.removeAttribute('role'); q.removeAttribute('tabindex'); }); if(pl) pl.disabled = true;
+    z.classList.add(ok ? 'zona-giusta' : 'zona-sbagliata'); if(!ok && gz) gz.classList.add('zona-giusta');
+    if(x.effetto) x.effetto();
+    chiudiDomanda(x, ok, ok ? perche : (k === 'play' ? 'No, questo è ' : 'No, questa è ') + ZONE[k] + '.', giusta); };
+  $('.uni').addEventListener('click', clic, true); }
+
+/* ---------- livelli da scrivere: la casella si accende, «Controlla» solo dopo che si è scritto ---------- */
+function casellaDaScrivere(x, k, i, giusto, perche, sbagliato){ const r = document.querySelector(RS(k)); const n = i === null ? r.querySelector('.v') : r.querySelectorAll('.num')[i];
+  const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.className = 'casella-scrivi'; inp.setAttribute('aria-label', 'casella da scrivere'); inp.value = ''; inp.placeholder = n.textContent; n.textContent = ''; n.appendChild(inp);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-prova'; b.textContent = 'Controlla'; $('#scelte').appendChild(b);
+  inp.addEventListener('focus', () => inp.select()); inp.addEventListener('keydown', e => { if(e.key === 'Enter') b.click(); });
+  const giusta = {t:giusto, why:perche, frase:''};
+  b.onclick = () => { const v = inp.value.trim().replace(',', '.'); if(!v) return; inp.disabled = true; b.disabled = true; const ok = v === giusto;
+    inp.classList.add(ok ? 'giusta' : 'sbagliata'); chiudiDomanda(x, ok, ok ? perche : 'No, hai scritto ' + v + '. ' + sbagliato, giusta); }; }
+
+/* animazione delle finestre: la finestra ha la cornice e accanto la scritta con la freccia che la indica (mai una freccia che passa sopra le righe) */
+function indicaFin(sel, testo){ togliFrecce(); document.querySelectorAll('.evid-b').forEach(e => e.classList.remove('evid-b'));
+  const e = $(sel); if(!e) return; e.classList.add('evid-b'); const B = rett(e); const n = document.createElement('div'); n.className = 'nota nota-fin'; document.body.appendChild(n);
+  const fuori = sel === '#tabGame' || sel === '#hier .pannello' || sel === '#proj .pannello' || sel === '#ins .ispettore';   /* sotto la cosa (la scheda Game, la Project) oppure dentro, nello spazio vuoto in fondo */
+  n.style.maxWidth = (sel === '#tabGame' ? 440 : sel === '#svg' ? Math.round(B.w * .47) : B.w - 14) + 'px'; n.innerHTML = '<b class="fr">⬆</b> ' + testo;
+  const h = n.offsetHeight; n.style.left = (B.x + 6) + 'px'; n.style.top = (fuori ? B.y + B.h + 8 : sel === '#svg' ? B.y + 6 : B.y + B.h - h - 6) + 'px';
+  if(sel === '#proj .pannello' || sel === '#ins .ispettore'){ const ex = $('#extra'); if(ex) ex.style.height = (h + 20) + 'px'; } }
+
+
+/* ---------- gli assi X, Y, Z, fuori dal gioco (utente 2/12/2026: "mettici pure una spiegazione degli assi cartesiani") ---------- */
+const COL = {x:'#D32F2F', y:'#2E7D32', z:'#1565C0'};
+const PX = (x, y, z) => [320 + x * 70 + z * 47 * ZD[0], 190 - y * 45 + z * 47 * ZD[1]];
+function piano(o){ o = o || {};
+  $('#vis').innerHTML = `<div class="piano"><svg class="scena" id="svg" viewBox="0 0 640 360" role="img" aria-label="gli assi"></svg>${o.caselle ? '<div class="r caselle-assi" data-k="xyz"><span class="ax ax-x">X</span><span class="num">0</span><span class="ax ax-y">Y</span><span class="num">0</span>' + (o.tre ? '<span class="ax ax-z">Z</span><span class="num">0</span>' : '') + '</div>' : ''}</div><div id="extra"></div><div class="didasc" id="didasc"></div>`;
+  const s = $('#svg'); el('rect', {x:0, y:0, width:640, height:360, fill:'#FFFFFF'}, s);
+  const r = {s, assi:el('g', {}, s), p:[0, 0, 0]}; (o.assi || '').split('').forEach(a => asseDis(r, a));
+  el('circle', {cx:320, cy:190, r:3, fill:'#2C2C2C'}, s); const z0 = el('text', {x:340, y:TEL() ? 224 : 215, 'text-anchor':'middle', 'font-size':TEL() ? 25 : 17, 'font-weight':700, fill:'#2C2C2C'}, s); z0.textContent = '0';
+  r.palla = el('circle', {r:15, fill:'#F08A00', stroke:'#2C2C2C', 'stroke-width':2.5}, s); palla(r, 0, 0, 0); return r; }
+function asseDis(r, a){ const g = el('g', {}, r.assi), v = k => PX(a === 'x' ? k : 0, a === 'y' ? k : 0, a === 'z' ? k : 0), L = a === 'y' ? 3.6 : 3.9;
+  const [x1, y1] = v(-L), [x2, y2] = v(L); el('line', {x1, y1, x2, y2, stroke:COL[a], 'stroke-width':4, 'data-asse':a}, g);
+  const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+  el('polygon', {points:`${x2 + ux * 12},${y2 + uy * 12} ${x2 - uy * 8},${y2 + ux * 8} ${x2 + uy * 8},${y2 - ux * 8}`, fill:COL[a]}, g);
+  [-3, -2, -1, 1, 2, 3].forEach(k => { const [x, y] = v(k); el('circle', {cx:x, cy:y, r:3.5, fill:COL[a]}, g);
+    if(a === 'z' && Math.abs(k) < 3) return; const giu = a === 'z' && k < 0;
+    const t = el('text', {x:x + (a === 'x' ? 0 : a === 'y' ? -32 : giu ? 34 : -26), y:y + (a === 'x' ? (k < 0 ? -16 : (TEL() ? 44 : 35)) : a === 'y' ? 6 : giu ? 30 : -26), 'text-anchor':'middle', 'font-size':TEL() ? 25 : 17, 'font-weight':700, fill:COL[a]}, g); t.textContent = k; });
+  const n = el('text', {x:x2 + (a === 'y' ? 30 : 8), y:y2 + (a === 'y' ? 4 : -16), 'text-anchor':'middle', 'font-size':TEL() ? 36 : 27, 'font-weight':800, fill:COL[a]}, g); n.textContent = a.toUpperCase(); }
+function palla(r, x, y, z){ r.p = [x, y, z]; const [cx, cy] = PX(x, y, z); r.palla.setAttribute('cx', cx); r.palla.setAttribute('cy', cy); r.palla.setAttribute('r', 15 * (1 - z * .17)); }
+function numeri(r){ const n = document.querySelectorAll('.caselle-assi .num'); r.p.forEach((v, i) => { if(n[i] && !n[i].querySelector('input')) n[i].textContent = Math.round(v); }); }
+async function muoviPalla(r, b, g){ const a = r.p.slice(); await tween(1300, p => { const q = ease(p); palla(r, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q); numeri(r); }, g); }
+/* domanda: il pallino ripete il suo movimento finché il ragazzo risponde */
+async function giraPalla(r, b){ const g = GEN; while(vivo(g)){ palla(r, 0, 0, 0); await pausa(700, g); if(!vivo(g)) return; await muoviPalla(r, b, g); await pausa(900, g); } }
+/* un gioco piatto: il personaggio corre (X) e salta (Y) */
+function giocoPiatto(conAssi){ const s = $('#svg'); s.innerHTML = ''; el('rect', {x:0, y:0, width:640, height:360, fill:'#CFE6FF'}, s);
+  el('rect', {x:0, y:280, width:640, height:80, fill:'#8BB36A'}, s); el('rect', {x:420, y:215, width:130, height:22, fill:'#B5793F', stroke:'#2C2C2C', 'stroke-width':2}, s);
+  const om = el('g', {}, s); el('rect', {x:-17, y:-46, width:34, height:46, rx:7, fill:'#D9443A', stroke:'#2C2C2C', 'stroke-width':2.5}, om); el('circle', {cx:7, cy:-33, r:4, fill:'#fff'}, om);
+  const verso = (x1, y1, x2, y2, c, n, tx, ty) => { el('line', {x1, y1, x2, y2, stroke:c, 'stroke-width':5, 'data-asse':n.toLowerCase()}, s); const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    el('polygon', {points:`${x2 + ux * 14},${y2 + uy * 14} ${x2 - uy * 9},${y2 + ux * 9} ${x2 + uy * 9},${y2 - ux * 9}`, fill:c}, s); const t = el('text', {x:tx, y:ty, 'font-size':32, 'font-weight':800, fill:c}, s); t.textContent = n; };
+  if(conAssi){ verso(40, 320, 190, 320, COL.x, 'X', 215, 330); verso(40, 320, 40, 190, COL.y, 'Y', 30, 160); }
+  const g = GEN; (async () => { while(vivo(g) && om.isConnected){ await tween(2600, p => { const x = 90 + 390 * p, q = Math.max(0, (p - .5) * 2); om.setAttribute('transform', `translate(${x} ${280 - 65 * q - Math.sin(q * Math.PI) * 70})`); }, g); await pausa(800, g); } })(); }
+
+/* linee trasparenti degli assi nella scena (utente 2/12/2026: "metti delle linee trasparenti X, Y, Z, così uno vede lungo quali assi si muove") */
+function assiScena(s){ const g = el('g', {}, s);
+  const linea = (x1, y1, x2, y2, c, n, tx, ty) => { el('line', {x1, y1, x2, y2, stroke:c, 'stroke-width':7, 'stroke-linecap':'round', opacity:.55, 'data-asse':n.toLowerCase()}, g);
+    const t = el('text', {x:tx, y:ty, 'text-anchor':'middle', 'font-size':TEL() ? 34 : 24, 'font-weight':800, fill:c, stroke:'#fff', 'stroke-width':5, 'paint-order':'stroke'}, g); t.textContent = n; };
+  linea(-90 * ZD[0], -90 * ZD[1], 118 * ZD[0], 118 * ZD[1], '#0D47A1', 'Z', 138 * ZD[0], 118 * ZD[1] - 6);
+  linea(0, 25, 0, -108, '#1B5E20', 'Y', -58, -80);
+  linea(-110, 0, 130, 0, '#C62828', 'X', 150, 9);
+  return g; }
+/* domanda: Obstacle ripete il suo movimento finché il ragazzo risponde */
+async function giraCassa(o, a, b){ const g = GEN; while(vivo(g)){ posa(o, a[0], a[1], a[2]); await pausa(700, g); if(!vivo(g)) return; await scivola(o, a, b, g); await pausa(900, g); } }
+
+/* ---------- la vista girata (utente 2/12/2026: "Se Unity la X ce l'hai in un modo, non devi cambiarla… devi fare in modo che questo passaggio venga spiegato") ----------
+   Una sola formula, rotazione attorno a Y: g = 0 vista di fronte, 90 dal fianco destro, -90 dal fianco sinistro. */
+function versi(g){ const a = g * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), d = (r, p) => [r * 70 + p * 40.9, -p * 23];
+  return {x:d(c, -s), y:[0, -45], z:d(s, c)}; }
+function gizmo(s, g, cx, cy, k){ const gr = el('g', {'data-sfondo':'gizmo'}, s), v = versi(g); if(k) gr.setAttribute('transform', `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`);
+  el('rect', {x:cx - 56, y:cy - 52, width:112, height:116, rx:8, fill:'#fff', stroke:'#8a8a8a'}, gr);
+  [['x', '#C62828'], ['y', '#1B5E20'], ['z', '#0D47A1']].forEach(([a, c]) => { const L = Math.hypot(...v[a]), ux = v[a][0] / L, uy = v[a][1] / L, l = a === 'y' ? 30 : 28;
+    el('line', {x1:cx, y1:cy, x2:cx + ux * l, y2:cy + uy * l, stroke:c, 'stroke-width':6, 'stroke-linecap':'round', 'data-asse':a}, gr);
+    const t = el('text', {x:cx + ux * (l + 13), y:cy + uy * (l + 13) + 6, 'text-anchor':'middle', 'font-size':17, 'font-weight':800, fill:c}, gr); t.textContent = a.toUpperCase(); });
+  const n = el('text', {x:cx, y:cy + 56, 'text-anchor':'middle', 'font-size':13, 'font-weight':700, fill:'#2C2C2C'}, gr); n.textContent = 'Scene Gizmo'; }
+function pianoGiro(o){ o = o || {};
+  $('#vis').innerHTML = `<div class="piano"><svg class="scena" id="svg" viewBox="0 0 640 360" role="img" aria-label="gli assi con la vista girata"></svg>${o.caselle ? '<div class="r caselle-assi" data-k="xyz"><span class="ax ax-x">X</span><span class="num">0</span><span class="ax ax-y">Y</span><span class="num">0</span><span class="ax ax-z">Z</span><span class="num">0</span></div>' : ''}</div><div id="extra"></div><div class="didasc" id="didasc"></div>`;
+  const r = {s:$('#svg'), g:o.g || 0, p:[0, 0, 0]}; disGiro(r); return r; }
+function disGiro(r){ const s = r.s; s.innerHTML = ''; s.dataset.vista = Math.abs(r.g) < 1 ? 'fronte' : 'girata';
+  el('rect', {x:0, y:0, width:640, height:360, fill:'#FFFFFF'}, s);
+  const v = versi(r.g), P = (x, y, z) => [300 + x * v.x[0] + z * v.z[0], 200 + x * v.x[1] + y * v.y[1] + z * v.z[1]];
+  [['x', '#C62828'], ['y', '#1B5E20'], ['z', '#0D47A1']].forEach(([a, c]) => { const q = k => P(a === 'x' ? k : 0, a === 'y' ? k : 0, a === 'z' ? k : 0), L = a === 'y' ? 3.5 : 3.7;
+    const [x1, y1] = q(-L), [x2, y2] = q(L), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+    el('line', {x1, y1, x2, y2, stroke:c, 'stroke-width':5, 'data-asse':a}, s);
+    el('polygon', {points:`${x2 + ux * 13},${y2 + uy * 13} ${x2 - uy * 9},${y2 + ux * 9} ${x2 + uy * 9},${y2 - ux * 9}`, fill:c}, s);
+    [-3, -2, -1, 1, 2, 3].forEach(k => { const [x, y] = q(k); el('circle', {cx:x, cy:y, r:3.5, fill:c}, s); });
+    const t = el('text', {x:x2 + ux * 32, y:y2 + uy * 26 + 10, 'text-anchor':'middle', 'font-size':TEL() ? 36 : 28, 'font-weight':800, fill:c}, s); t.textContent = a.toUpperCase(); });
+  const t = el('text', {x:16, y:30, 'font-size':TEL() ? 28 : 20, 'font-weight':800, fill:'#2C2C2C'}, s); t.textContent = Math.abs(r.g) < 1 ? 'Vista di fronte' : 'Vista girata';
+  gizmo(s, r.g, 570, 64);
+  const [px, py] = P(...r.p); el('circle', {cx:px, cy:py, r:15, fill:'#F08A00', stroke:'#2C2C2C', 'stroke-width':2.5}, s); }
+async function giraVista(r, a, g){ const da = r.g; await tween(1800, p => { r.g = da + (a - da) * ease(p); disGiro(r); }, g); }
+async function muoviGiro(r, b, g){ const a = r.p.slice(); await tween(1300, p => { const q = ease(p); r.p = a.map((v, i) => v + (b[i] - v) * q); disGiro(r); numeri(r); }, g); }
+async function ripetiGiro(r, b){ const g = GEN; while(vivo(g) && r.s.isConnected){ r.p = [0, 0, 0]; disGiro(r); await pausa(700, g); if(!vivo(g)) return; await muoviGiro(r, b, g); await pausa(900, g); } }
+/* la strada vista dal fianco destro del veicolo: Z a destra, X verso di te */
+const PL = (X, Z) => [90 + Z * 5.2 - X * 9.6, 150 + X * 5.4];
+function scenaLato(){ const s = unity(); s.setAttribute('viewBox', '0 -25 640 340'); s.dataset.vista = 'girata'; const r = {s};
+  const f = el('g', {'data-sfondo':'strada'}, s); el('rect', {x:0, y:-25, width:640, height:340, fill:'#C3E09C'}, f); el('rect', {x:0, y:100, width:640, height:100, fill:'#C4C8CD'}, f);
+  el('line', {x1:0, y1:150, x2:640, y2:150, stroke:'#8A8F96', 'stroke-width':3, 'stroke-dasharray':'22 16'}, f);
+  r.assi = el('g', {}, s);
+  [['z', '#0D47A1', -80, 0, 150, 0, 168, 8], ['y', '#1B5E20', 0, 20, 0, -112, -30, -96], ['x', '#C62828', 62, -35, -94, 53, -112, 70]].forEach(([a, c, x1, y1, x2, y2, tx, ty]) => {
+    el('line', {x1, y1, x2, y2, stroke:c, 'stroke-width':7, 'stroke-linecap':'round', opacity:.55, 'data-asse':a}, r.assi);
+    const t = el('text', {x:tx, y:ty, 'text-anchor':'middle', 'font-size':TEL() ? 34 : 24, 'font-weight':800, fill:c, stroke:'#fff', 'stroke-width':5, 'paint-order':'stroke'}, r.assi); t.textContent = a.toUpperCase(); });
+  /* strada, veicolo e Obstacle in 3D, visti dal fianco destro e un po' dall'alto: la X obliqua ha senso solo se anche la scena è in 3D,
+     mai su una macchina disegnata piatta di profilo (utente 2/12/2026: "ci sta una scena con la macchina 2D, però la X è quella là del 3D") */
+  [-20, 0, 20, 40, 60, 80].forEach(Z => { const [x1, y1] = PL(-9, Z), [x2, y2] = PL(9, Z); el('line', {x1, y1, x2, y2, stroke:'#AEB3BA', 'stroke-width':2}, f); });
+  const QL = (l, w, h) => [l - w * .87, w * .49 - h], pt = a => a.map(p => QL(...p).join(',')).join(' ');
+  const cubo = (g, l0, l1, w0, w1, h0, h1, c) => { const fa = (pp, fill) => el('polygon', {points:pt(pp), fill, stroke:'#2C2C2C', 'stroke-width':2, 'stroke-linejoin':'round'}, g);
+    fa([[l1, w0, h0], [l1, w1, h0], [l1, w1, h1], [l1, w0, h1]], c[1]);          /* testa, verso destra */
+    fa([[l0, w0, h1], [l1, w0, h1], [l1, w1, h1], [l0, w1, h1]], c[2]);          /* sopra */
+    fa([[l0, w1, h0], [l1, w1, h0], [l1, w1, h1], [l0, w1, h1]], c[0]); };       /* fianco verso di te */
+  const car = el('g', {transform:`translate(${PL(0, 0).join(' ')})`}, s);
+  el('polygon', {points:pt([[-32, -12, 0], [32, -12, 0], [32, 12, 0], [-32, 12, 0]]), fill:'rgba(0,0,0,.22)'}, car);
+  cubo(car, -32, 32, -12, 12, 3, 17, ['#D9443A', '#B8352D', '#E8675E']); cubo(car, -10, 16, -10, 10, 17, 30, ['#BFE0F5', '#9CC7E2', '#D8EEFA']);
+  [-18, 18].forEach(l => { const [x, y] = QL(l, 12, 3); el('ellipse', {cx:x, cy:y, rx:8, ry:8, fill:'#2C2C2C'}, car); });
+  etichetta(car, -6, -52, '<i>Vehicle</i>');
+  r.ob = el('g', {}, s); r.ombra = el('polygon', {points:pt([[-15, -15, 0], [15, -15, 0], [15, 15, 0], [-15, 15, 0]]), fill:'rgba(0,0,0,.25)'}, r.ob); const q = el('g', {}, r.ob);
+  cubo(q, -15, 15, -15, 15, 0, 28, ['#C8935A', '#A87743', '#DDB07E']);
+  { const [ax, ay] = QL(-15, 15, 0), [bx, by] = QL(15, 15, 28), [cx, cy] = QL(15, 15, 0), [dx, dy] = QL(-15, 15, 28);
+    el('path', {d:`M${ax} ${ay} L${bx} ${by} M${cx} ${cy} L${dx} ${dy}`, stroke:'#7A5230', 'stroke-width':2}, q); }
+  etichetta(q, 6, -50, '<i>Obstacle</i>');
+  gizmo(s, 90, 570, 30); posaLato(r, 0, 25);
+  hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); return r; }
+function posaLato(r, X, Z){ r.pos = [X, Z]; const t = `translate(${PL(X, Z).join(' ')})`; r.ob.setAttribute('transform', t); r.assi.setAttribute('transform', t); }
+async function scivolaLato(r, a, b, g){ await tween(1100, p => { const q = ease(p); posaLato(r, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q); }, g); }
+async function ripetiLato(r, a, b){ const g = GEN; while(vivo(g) && r.s.isConnected){ posaLato(r, a[0], a[1]); await pausa(700, g); if(!vivo(g)) return; await scivolaLato(r, a, b, g); await pausa(900, g); } }
+
+/* nomi propri di Unity: corsivo blu (utente 26/11/2026) */
+const NOMI_PROPRI = ['Player Controller (Script)','PlayerController','Add Component','Rigidbody','Box Collider','Mesh Renderer','Audio Source','Transform','Inspector','Hierarchy','Project','Main Camera','Vehicle','Obstacle','Veh_Car','Veh_Truck','Course Library','Vehicles','Scripts','Position','Rotation','Scale','Speed','Mass','Scene Gizmo','Scene','Rename','Delete','Duplicate'];
+const NP_RE = new RegExp('(?<![\\w])(' + NOMI_PROPRI.slice().sort((a, b) => b.length - a.length).map(n => n.replace(/[()]/g, '\\$&')).join('|') + ')(?![\\w])', 'g');
+function nomiPropri(radice){
+  const w = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('i,.np,svg,.ispettore,.pannello,.codice,h1,script,style') ? NodeFilter.FILTER_REJECT : (NP_RE.lastIndex = 0, NP_RE.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)});
+  const lista = []; while(w.nextNode()) lista.push(w.currentNode);
+  lista.forEach(n => { NP_RE.lastIndex = 0; const sp = document.createElement('span'); sp.innerHTML = n.nodeValue.replace(NP_RE, '<i class="np">$1</i>'); n.replaceWith(...sp.childNodes); }); }
+const applicaNomi = () => ['#intro', '#desc', '#note', '#domanda', '#didasc', '#esito', '#scelte', '#ordine'].forEach(k => { const e = $(k); if(e) nomiPropri(e); });
+new MutationObserver(applicaNomi).observe(document.body, {childList:true, subtree:true, characterData:true});
+
+/* domande con scena che parte da sola: parte solo dopo il clic su ▶ Play (utente 26/11/2026) */
+let PLAY_ATTESA = null, PLAY_VAI = null, PLAY_RICHIESTO = false;
+const daiPlay = g => { PLAY_RICHIESTO = true; return PLAY_ATTESA || Promise.resolve(); };
+const dopoPlay = (g, f) => { daiPlay(g).then(() => { if(vivo(g)) f(); }); };
+
+/* ---------- risposte ---------- */
+let SEQ = [], passo = 0, punti = 0, sbagliate = 0;
+/* l'area dove si clicca la risposta (Inspector, Hierarchy, Project) pulsa finché il ragazzo non clicca (utente 26/11/2026, U5) */
+/* brillano solo i riquadri da cliccare, mai tutta la finestra che li contiene (utente 30/11/2026, domanda 3: "Non illuminare tutto l'ispectro, altrimenti non vedo che tu mi stai illuminando anche crollo, box collider, mesh renderer e transform") */
+const accendiArea = on => { document.querySelectorAll('.ispettore, .pannello').forEach(z => z.classList.remove('area-invita'));
+  document.querySelectorAll('.ispettore button.r, .pannello button.voce').forEach(b => b.classList.toggle('area-invita', on && !b.disabled)); };
+function chiudiDomanda(x, ok, why, giusta){
+  document.querySelectorAll('#scelte button, button.r, button.voce, button.pezzo').forEach(b => b.disabled = true);
+  accendiArea(false); document.querySelectorAll('.preso').forEach(e => e.classList.remove('preso'));
+  if(TEL()) setTimeout(() => $('#esito').scrollIntoView({block:'center', behavior:'smooth'}), 60);   /* telefono: si vede subito il riscontro */
+  if(ok){ if(!x.ripetuta && !x.sbagliata) punti++; if(x.riscontroDopo){ x.esitoDopo = why; scriviEsito(true, ''); } else scriviEsito(true, why); dopoGiusta(x); return; }
+  x.sbagliata = true; sbagliate++;
+  const gw = (giusta.why || '').replace(/^Giusto[.:!]?\s*/, '');
+  scriviEsito(false, why + '\n' + (giusta.frase !== undefined ? giusta.frase : 'La risposta giusta è «' + giusta.t + '». ') + (gw ? gw.charAt(0).toUpperCase() + gw.slice(1) : ''));
+  /* dopo un errore la figura mostra la risposta giusta, come dice la scritta (utente 27/11/2026) */
+  GEN++; const g = GEN; segnale(true); const fineAnim = (x.dopo ? Promise.resolve().then(() => x.dopo(g)) : Promise.resolve()).catch(e => console.error(e)).then(() => { if(vivo(g)) segnale(false); });
+  if(giusta.b){ giusta.b.classList.add('giusta'); const cs = giusta.b.querySelector('.casella'); if(cs) cs.classList.toggle('on', !x.toglie); }
+  /* la domanda sbagliata torna una volta sola, alla fine (utente 28/11/2026) */
+  if(!x.ripetuta && !SEQ.slice(passo + 1).some(y => y.id === x.id)) SEQ.push(Object.assign({}, x, {ripetuta:true, sbagliata:false}));
+  Promise.all([fineAnim, new Promise(r => setTimeout(r, 3000))]).then(() => { if(SEQ[passo] === x) mostraAvanti(); }); }
+async function dopoGiusta(x){ GEN++; const g = GEN; segnale(true); try { if(x.dopo) await x.dopo(g); } catch(e){ console.error(e); } if(vivo(g)){ segnale(false); mostraAvanti(); } }
+function mostraAvanti(){ const a = $('#avanti'); a.hidden = false; a.textContent = passo < SEQ.length - 1 ? 'Avanti ▶' : 'Fine ✔'; if(TEL() && $('#esito').textContent) $('#esito').scrollIntoView({block:'start', behavior:'smooth'}); else a.scrollIntoView({block:'nearest', behavior:'smooth'}); }
+/* scelte a pulsanti: s = [[testo, giusta, perché]] */
+function scelte(x){ const lista = mescola(x.s); const giusta = {};
+  lista.forEach(([t, ok, why]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = t; if(ok){ giusta.t = t.replace(/<[^>]+>/g, ''); giusta.why = why; giusta.b = b; }
+    b.onclick = () => { b.classList.add(ok ? 'giusta' : 'sbagliata'); chiudiDomanda(x, ok, why, giusta); };
+    $('#scelte').appendChild(b); }); }
+/* righe o riquadri dell'Inspector cliccabili: m = {k: [giusta, perché, testo]}; x.toglie = la risposta toglie la spunta */
+function righeCliccabili(x, m){ const giusta = {};
+  document.querySelectorAll('#ins button.r').forEach(b => { const [ok, why, t] = m[b.dataset.k]; if(ok){ giusta.t = t; giusta.why = why; giusta.b = b; }
+    b.onclick = () => { b.classList.add(ok ? 'giusta' : 'sbagliata'); const c = b.querySelector('.casella'); if(c) c.classList.toggle('on', !x.toglie); chiudiDomanda(x, ok, why, giusta); }; }); }
+
+/* ---------- trascinare (mouse e dito), oppure clic sullo script e poi clic sul posto ---------- */
+function destSotto(e, sel){ const t = document.elementFromPoint(e.clientX, e.clientY); const d = t && t.closest(sel); return d && !d.disabled ? d : null; }
+function trascinabile(src, sel, suDrop, suClic){ let st = null, sopra = null, vel = 0, raf = 0, ultimo = null;
+  const giro = () => { if(!st || !st.drag || !vel){ raf = 0; return; } scrollBy(0, vel); if(ultimo) evid(destSotto(ultimo, sel)); raf = requestAnimationFrame(giro); };
+  const evid = d => { if(sopra && sopra !== d) sopra.classList.remove('sopra'); sopra = d; if(d) d.classList.add('sopra'); };
+  src.style.touchAction = 'none';
+  src.addEventListener('pointerdown', e => { if(src.disabled || e.button > 0) return; st = {x:e.clientX, y:e.clientY, drag:false}; try { src.setPointerCapture(e.pointerId); } catch(_){} });
+  src.addEventListener('pointermove', e => { if(!st) return;
+    if(!st.drag && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8){ st.drag = true; st.f = document.createElement('div'); st.f.className = 'fantasma'; st.f.innerHTML = src.innerHTML; document.body.appendChild(st.f); src.classList.add('preso'); }
+    if(st.drag){ st.f.style.left = e.clientX + 'px'; st.f.style.top = e.clientY + 'px'; evid(destSotto(e, sel)); e.preventDefault();
+      ultimo = {clientX:e.clientX, clientY:e.clientY}; const m = 70; vel = e.clientY < m ? -Math.ceil((m - e.clientY) / 4) : e.clientY > innerHeight - m ? Math.ceil((e.clientY - innerHeight + m) / 4) : 0;
+      if(vel && !raf) raf = requestAnimationFrame(giro); } });
+  const fine = (e, annulla) => { if(!st) return; const s = st; st = null; vel = 0; if(!s.drag) return; s.f.remove(); src.classList.remove('preso'); const d = annulla ? null : destSotto(e, sel); evid(null);
+    src._tr = true; setTimeout(() => src._tr = false, 80); if(d && !src.disabled) suDrop(d); };
+  src.addEventListener('pointerup', e => fine(e, false)); src.addEventListener('pointercancel', e => fine(e, true));
+  src.addEventListener('click', e => { if(src._tr){ e.preventDefault(); e.stopImmediatePropagation(); return; } e.stopPropagation(); if(suClic) suClic(); }); }
+/* domanda da trascinare: mappa = {dest: [giusta, perché, testo, effetto(d)]}; le destinazioni hanno data-dest */
+function domandaTrascina(x, src, mappa){ const giusta = {frase:''}; let chiusa = false;
+  const dests = [...document.querySelectorAll('[data-dest]')];
+  dests.forEach(d => { const m = mappa[d.dataset.dest]; if(m[0]){ giusta.t = m[2]; giusta.why = m[1]; giusta.b = d; } });
+  const lascia = d => { if(chiusa) return; chiusa = true; src.classList.remove('preso'); d.classList.remove('sopra'); const [ok, why, , eff] = mappa[d.dataset.dest];
+    d.classList.add(ok ? 'giusta' : 'sbagliata'); if(eff) eff(d); chiudiDomanda(x, ok, why, giusta); };
+  trascinabile(src, '[data-dest]', lascia, () => src.classList.add('preso'));
+  dests.forEach(d => d.addEventListener('click', () => lascia(d))); }
+const mettiDest = (m) => Object.entries(m).forEach(([id, k]) => { const e = $(id); if(e) e.dataset.dest = k; });
+function rigaNuova(n, cls){ const r = document.createElement('div'); r.className = 'voce r1 ' + (cls || ''); r.id = 'h-nuovo'; r.dataset.k = 'nuovo'; r.innerHTML = '<span class="cubetto"></span><i>' + n + '</i>'; $('#h-vuoto').before(r); return r; }
+
+/* ---------- testi del foglio approvato (Roblox/blocchi/test-su-foglio/test-U1.md, ok utente 2/12/2026: «Ok, costruiscila») ---------- */
+const S1 = 'Le finestre', S2 = 'Un veicolo dalla Project', S3 = 'Position', S4 = 'Play', S5 = 'Rotation', S6 = 'Uno script sul veicolo', S7 = 'Speed', S8 = 'Add Component', S9 = 'Mass', S0 = 'Gli assi X, Y, Z';
+const NASSI = ['X = destra e sinistra.', 'Y = su e giù.', 'Z = lontano e vicino.', 'Gioco 2D = X e Y. Gioco 3D = X, Y e Z.'];
+const NPOS = ['Linea rossa X = destra e sinistra.', 'Linea verde Y = su e giù.', 'Linea blu Z = lontano e vicino, lungo la strada.'];
+const NROT = ['<i>Rotation</i> X con un numero più grande = la telecamera guarda più in giù.', '<i>Rotation</i> X con un numero sotto zero = la telecamera guarda in su.'];
+const SG = 'Se giri la vista', SL = 'La strada con la vista girata';
+const NGIRO = ['Rossa = X. Verde = Y. Blu = Z.', 'Se giri la vista, le linee cambiano verso sullo schermo. I colori restano uguali.'];
+const NMASS = ['<i>Rigidbody</i> = il componente che fa cadere l\'oggetto a terra e gli fa sentire gli urti. Se né il veicolo né l\'ostacolo hanno il <i>Rigidbody</i>, il veicolo passa attraverso l\'ostacolo.', '<i>Mass</i> = il peso, nel riquadro <i>Rigidbody</i>.'];
+const trova = (q, k, perche, extra) => Object.assign({tipo:'q', sez:S1, q:[q], prepara(){ unityIntera(); zoneCliccabili(this, k, perche); }}, extra || {});
+
+const S = [
+ /* ===== Le finestre ===== */
+ {tipo:'anim', sez:S1,
+  desc:['Questo è Unity, con la scena di una strada.', 'Sulla strada ci sono un veicolo, <i>Vehicle</i>, e un ostacolo, <i>Obstacle</i>.', 'Unity ha cinque finestre. Adesso le vediamo una alla volta.'],
+  prepara(){ this.o = unityIntera(); },
+  async gira(g){
+    fase(''); indicaFin('#hier .pannello', 'Questa è la <i>Hierarchy</i>. Qui ci sono gli oggetti della scena. <i>Main Camera</i> è la telecamera, <i>Vehicle</i> il veicolo, <i>Obstacle</i> l’ostacolo.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    indicaFin('#svg', 'Questa è la <i>Scene</i>. Qui vedi gli oggetti e li sposti.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    sel('Vehicle'); this.o.car.classList.add('contorno'); isp('Vehicle', VEH()); indicaFin('#ins .ispettore', 'Questo è l’<i>Inspector</i>. Se clicchi su <i>Vehicle</i>, qui compaiono le sue righe. Dicono dove sta il veicolo, com’è girato e quanto è grande.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    indicaFin('#proj .pannello', 'Questa è la <i>Project</i>. Qui ci sono i file del progetto, divisi in cartelle.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    indicaFin('#tabGame', 'Questa è la <i>Game</i>. Qui vedi il gioco come lo vede il giocatore.'); }},
+ trova('Clicca sulla <i>Hierarchy</i>.', 'hier', 'Giusto! Nella <i>Hierarchy</i> ci sono gli oggetti della scena.'),
+ trova('Clicca sulla riga <i>Obstacle</i>.', 'Obstacle', 'Giusto! <i>Obstacle</i> è la cassa sulla strada, un ostacolo davanti al veicolo. Nella <i>Scene</i> ha il contorno arancione.', {prepara(){ this.o = unityIntera(); zoneCliccabili(this, 'Obstacle', 'Giusto! <i>Obstacle</i> è la cassa sulla strada, un ostacolo davanti al veicolo. Nella <i>Scene</i> ha il contorno arancione.'); }, effetto(){ sel('Obstacle'); this.o.ob.classList.add('contorno'); }}),
+ trova('Clicca sulla finestra che dice dove sta, com\'è girato e quanto è grande <i>Obstacle</i>.', 'ins', 'Giusto! L\'<i>Inspector</i> mostra le righe dell\'oggetto che hai cliccato.', {prepara(){ unityIntera({isp:'Obstacle', comps:OBS()}); sel('Obstacle'); zoneCliccabili(this, 'ins', 'Giusto! L\'<i>Inspector</i> mostra le righe dell\'oggetto che hai cliccato.'); }}),
+ trova('Clicca sulla finestra dove ci sono i file del progetto.', 'proj', 'Giusto! Nella <i>Project</i> ci sono le cartelle con i file del progetto.'),
+ trova('Clicca sulla scheda dove vedi il gioco come lo vede il giocatore.', 'game', 'Giusto! La <i>Game</i> mostra quello che vede la telecamera.'),
+ trova('Clicca sulla riga <i>Main Camera</i>.', 'MainCamera', 'Giusto! <i>Main Camera</i> è la telecamera del gioco. Quello che inquadra è ciò che il giocatore vede nella <i>Game</i>.', {effetto(){ sel('MainCamera'); }}),
+
+ /* ===== Un veicolo dalla Project ===== */
+ {tipo:'anim', sez:S2,
+  desc:['Nella <i>Project</i> c\'è la cartella <i>Course Library</i>, con dentro la cartella <i>Vehicles</i>.', 'Dentro <i>Vehicles</i> ci sono i veicoli già pronti, come <i>Veh_Car</i>.', 'Per mettere un veicolo nella scena lo si trascina dalla <i>Project</i> alla <i>Hierarchy</i>.'],
+  prepara(){ this.o = scenaStrada({auto:false}); hier([{k:'MainCamera', n:'Main Camera'}, {k:'Obstacle'}]); projU('Course Library › Vehicles', VEICOLI); isp(null); },
+  async gira(g){
+    fase(''); await notaSinistra('Questo è <i>Veh_Car</i>. È un veicolo già pronto, nella cartella <i>Vehicles</i>.', '#p-Veh_Car', g); $('#p-Veh_Car').classList.add('evid-b'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await vola('#p-Veh_Car', '#h-vuoto', g, {chip:'Veh_Car', via:viaSu, scritta:'Se trascini <i>Veh_Car</i> nella <i>Hierarchy</i>, il veicolo entra nella scena.'}); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); rigaNuova('Veh_Car', 'lamp-giallo'); this.o.car.style.display = ''; etichetta(this.o.car, -10, -47, '<i>Veh_Car</i>');
+    fase(''); await nota('Adesso nella <i>Hierarchy</i> c\'è la riga nuova <i>Veh_Car</i>. Nella <i>Scene</i> c\'è il veicolo.', '#h-nuovo', g, {sotto:'#proj .pannello', riga:true}); }},
+ {tipo:'q', tel:true, sez:S2, q:['Trascina <i>Veh_Truck</i> dalla <i>Project</i> alla <i>Hierarchy</i>.'],
+  prepara(){ const o = this.o = scenaStrada({auto:false}); hier([{k:'MainCamera', n:'Main Camera'}, {k:'Obstacle'}], {clic:['vuoto']}); projU('Course Library › Vehicles', VEICOLI, {clic:['Veh_Truck']}); isp(null);
+    ['#hier .pannello'].forEach(s => $(s).dataset.dest = 'hier'); $('#svg').dataset.dest = 'scena'; $('#proj .pannello').dataset.dest = 'proj';
+    const camion = () => { const c = auto(o.s, 'Veh_Truck', true); muovi(c, ...PS(0, 0)); };
+    domandaTrascina(this, $('#p-Veh_Truck'), {
+      hier:[1, 'Giusto! Nella <i>Hierarchy</i> c\'è la riga nuova <i>Veh_Truck</i>.', 'nella Hierarchy', d => { d.classList.remove('giusta'); rigaNuova('Veh_Truck', 'lamp-giallo'); camion(); }],
+      scena:[0, 'No, il veicolo va lasciato nella <i>Hierarchy</i>.', 'nella Hierarchy'],
+      proj:[0, 'No, il veicolo va lasciato nella <i>Hierarchy</i>.', 'nella Hierarchy']}); },
+  async dopo(g){ if(!this.sbagliata) return; document.querySelectorAll('.sbagliata').forEach(e => e.classList.remove('sbagliata')); await vola('#p-Veh_Truck', '#h-vuoto', g, {chip:'Veh_Truck', via:viaSu}); if(!vivo(g)) return;
+    togliFrecce(); rigaNuova('Veh_Truck', 'lamp-giallo'); const c = auto(this.o.s, 'Veh_Truck', true); muovi(c, ...PS(0, 0)); }},
+ {tipo:'q', sez:S2, q:['Nella <i>Hierarchy</i> c\'è la riga <i>Veh_Car</i>.', 'Tuttavia noi vogliamo che la riga si chiami <i>Vehicle</i>.', 'Come facciamo? Fai clic con il tasto destro sulla riga <i>Veh_Car</i>. Poi clicchi:'],
+  prepara(){ this.o = scenaStrada({nome:'Veh_Car'}); hier([{k:'MainCamera', n:'Main Camera'}, {k:'Veh_Car', cls:'sel'}, {k:'Obstacle'}]); projU('Course Library › Vehicles', VEICOLI); isp(null); $('#h-Veh_Car').classList.add('evid-b'); },
+  s:[['Rename', 1, 'Giusto! <i>Rename</i> = cambia il nome. Poi scrivi <i>Vehicle</i> e premi Invio.'], ['Delete', 0, 'No. <i>Delete</i> cancella il veicolo dalla scena.'], ['Duplicate', 0, 'No. <i>Duplicate</i> fa una copia del veicolo, con lo stesso nome.']],
+  async dopo(g){ await pausa(600, g); const r = $('#h-Veh_Car i'); if(r){ r.textContent = ''; for(const ch of 'Vehicle'){ if(!vivo(g)) return; r.textContent += ch; await pausa(160, g); } } const t = [...this.o.car.querySelectorAll('tspan')].find(e => e.textContent === 'Veh_Car'); if(t) t.textContent = 'Vehicle'; capt(this, 'La riga <i>Veh_Car</i> adesso si chiama <i>Vehicle</i>.'); }},
+
+ /* ===== Gli assi X, Y, Z (testi di test-U1-assi.md, ok utente 2/12/2026: «Sì, mettilo») ===== */
+ {tipo:'anim', sez:S0,
+  desc:['La grafica di tutti i videogiochi si costruisce sugli assi cartesiani.', 'Un asse = una linea con i numeri. Dice dove va un oggetto.', 'Adesso guardiamo un asse alla volta.'],
+  prepara(){ this.o = piano({caselle:true}); },
+  async gira(g){ const o = this.o;
+    fase(''); asseDis(o, 'x'); o.s.appendChild(o.palla); await pausa(500, g); await muoviPalla(o, [3, 0, 0], g); if(!vivo(g)) return; fase('Questo è l\'asse X. Se il numero X diventa 3, il pallino va a destra.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await muoviPalla(o, [-3, 0, 0], g); if(!vivo(g)) return; fase('Se il numero X diventa -3, il pallino va a sinistra.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); palla(o, 0, 0, 0); numeri(o); asseDis(o, 'y'); o.s.appendChild(o.palla); await pausa(500, g); await muoviPalla(o, [0, 3, 0], g); if(!vivo(g)) return; fase('Questo è l\'asse Y. Se il numero Y diventa 3, il pallino va su.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    document.querySelector('.caselle-assi').hidden = true; giocoPiatto(true); fase('I giochi 2D sono piatti, come un disegno. Usano solo due assi: X e Y.'); }},
+ {tipo:'anim', sez:S0, lista:NASSI,
+  desc:['I giochi 3D hanno anche la profondità. Un oggetto può andare lontano o vicino.', 'Profondità = quanto un oggetto è lontano.', 'Per questo serve un terzo asse, l\'asse Z. Il gioco con il veicolo è 3D.'],
+  prepara(){ this.o = piano({caselle:true, tre:true, assi:'xy'}); },
+  async gira(g){ const o = this.o;
+    fase(''); asseDis(o, 'z'); o.s.appendChild(o.palla); await pausa(600, g); await muoviPalla(o, [0, 0, 3], g); if(!vivo(g)) return; fase('Questo è l\'asse Z. Se il numero Z diventa 3, il pallino va lontano.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await muoviPalla(o, [0, 0, -3], g); if(!vivo(g)) return; fase('Se il numero Z diventa -3, il pallino viene vicino.'); }},
+ {tipo:'q', sez:S0, q:['Il pallino va verso destra.', 'Quale numero cambia?'],
+  prepara(){ giraPalla(piano({assi:'xyz'}), [3, 0, 0]); },
+  s:[['X', 1, 'Giusto! L\'asse X va a destra e a sinistra.'], ['Y', 0, 'No. L\'asse Y va su e giù.'], ['Z', 0, 'No. L\'asse Z va lontano e vicino.']],
+  async dopo(g){ const o = piano({assi:'xyz', caselle:true, tre:true}); await muoviPalla(o, [3, 0, 0], g); capt(this, 'Il pallino va a destra: cambia il numero X.'); }},
+ {tipo:'q', sez:S0, q:['Il pallino va in alto.', 'Quale numero cambia?'],
+  prepara(){ giraPalla(piano({assi:'xyz'}), [0, 3, 0]); },
+  s:[['Y', 1, 'Giusto! L\'asse Y va su e giù.'], ['X', 0, 'No. L\'asse X va a destra e a sinistra.'], ['Z', 0, 'No. L\'asse Z va lontano e vicino.']],
+  async dopo(g){ const o = piano({assi:'xyz', caselle:true, tre:true}); await muoviPalla(o, [0, 3, 0], g); capt(this, 'Il pallino va in alto: cambia il numero Y.'); }},
+ {tipo:'q', sez:S0, q:['Il pallino va lontano e diventa piccolo.', 'Quale numero cambia?'],
+  prepara(){ giraPalla(piano({assi:'xyz'}), [0, 0, 3]); },
+  s:[['Z', 1, 'Giusto! L\'asse Z va lontano e vicino.'], ['X', 0, 'No. L\'asse X va a destra e a sinistra.'], ['Y', 0, 'No. L\'asse Y va su e giù.']],
+  async dopo(g){ const o = piano({assi:'xyz', caselle:true, tre:true}); await muoviPalla(o, [0, 0, 3], g); capt(this, 'Il pallino va lontano: cambia il numero Z.'); }},
+ {tipo:'q', sez:S0, q:['Il pallino sta sullo 0. Sotto ci sono le caselle X, Y e Z.', 'Scrivi 3 nella casella Y.'],
+  prepara(){ this.o = piano({assi:'xyz', caselle:true, tre:true}); casellaDaScrivere(this, 'xyz', 1, '3', 'Giusto! Con Y 3 il pallino va su.', 'Nella casella Y va 3.'); },
+  async dopo(g){ const n = document.querySelectorAll('.caselle-assi .num')[1]; if(n) n.textContent = '3'; await muoviPalla(this.o, [0, 3, 0], g); }},
+ {tipo:'q', sez:S0, q:['Il pallino sta sullo 0.', 'Tuttavia noi vogliamo che vada a sinistra.', 'Come facciamo? Scrivi -3 nella casella X.'],
+  prepara(){ this.o = piano({assi:'xyz', caselle:true, tre:true}); casellaDaScrivere(this, 'xyz', 0, '-3', 'Giusto! Un numero sotto zero nella X porta il pallino a sinistra.', 'Nella casella X va -3.'); document.querySelector('.casella-scrivi').inputMode = 'text'; },
+  async dopo(g){ const n = document.querySelectorAll('.caselle-assi .num')[0]; if(n) n.textContent = '-3'; await muoviPalla(this.o, [-3, 0, 0], g); }},
+ {tipo:'q', sez:S0, q:['Un gioco 2D è piatto, come un disegno: niente è lontano o vicino.', 'Quali assi usa?'],
+  prepara(){ piano(); giocoPiatto(false); },
+  s:[['X e Y', 1, 'Giusto! In un gioco piatto si va solo a destra, a sinistra, su e giù.'], ['X, Y e Z', 0, 'No. La Z serve per la profondità, che nei giochi 2D non c\'è.'], ['solo Z', 0, 'No. Con la sola Z non si può andare a destra né in alto.']],
+  async dopo(){ giocoPiatto(true); }},
+
+ /* ===== Se giri la vista (utente 2/12/2026: il passaggio tra la figura e Unity si spiega e si esercita) ===== */
+ {tipo:'anim', sez:SG, lista:NGIRO,
+  desc:['Vista = da dove guardi la scena. In Unity la vista si può girare.', 'Per girarla, nella <i>Scene</i> si tengono premuti il tasto Alt e il tasto sinistro del mouse. Poi si muove il mouse.', 'Adesso giriamo la vista e guardiamo cosa succede agli assi.'],
+  prepara(){ this.o = pianoGiro(); },
+  async gira(g){ const o = this.o;
+    fase('Questa è la vista di fronte. La rossa X va a destra, la blu Z va lontano.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await giraVista(o, 90, g); if(!vivo(g)) return; fase('Adesso la vista è girata. La blu Z va a destra e la rossa X viene verso di te.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await muoviGiro(o, [0, 0, 3], g); if(!vivo(g)) return; fase('Se il numero Z diventa 3, il pallino va a destra. Cambia sempre la Z, perché il pallino scorre sulla linea blu.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); o.p = [0, 0, 0]; await giraVista(o, -90, g); if(!vivo(g)) return; fase('Se giri la vista dall\'altra parte, la blu Z va a sinistra.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('In alto a destra c\'è lo <i>Scene Gizmo</i>: tre frecce che girano insieme alla vista. Cambiano verso, ma il colore resta uguale. Quindi per riconoscere l\'asse guardi il colore.'); }},
+ {tipo:'q', sez:SG, q:['La vista è girata. Il pallino va verso destra.', 'Quale numero cambia?'],
+  prepara(){ ripetiGiro(this.o = pianoGiro({g:90}), [0, 0, 3]); },
+  s:[['Z', 1, 'Giusto! Il pallino scorre sulla linea blu, quindi cambia la Z.'], ['X', 0, 'No. La X è la linea rossa, che adesso viene verso di te.'], ['Y', 0, 'No. La Y è la linea verde: va su e giù.']]},
+ {tipo:'q', sez:SG, q:['La vista è girata dall\'altra parte. Il pallino va verso sinistra.', 'Quale numero cambia?'],
+  prepara(){ ripetiGiro(this.o = pianoGiro({g:-90}), [0, 0, 3]); },
+  s:[['Z', 1, 'Giusto! A sinistra, in questa vista, c\'è la linea blu: è la Z.'], ['X', 0, 'No. La X è la linea rossa, che adesso va lontano.'], ['Y', 0, 'No. La Y è la linea verde: va su e giù.']]},
+ {tipo:'q', sez:SG, q:['La vista è girata. Il pallino viene verso di te, in basso a sinistra.', 'Quale numero cambia?'],
+  prepara(){ ripetiGiro(this.o = pianoGiro({g:90}), [3, 0, 0]); },
+  s:[['X', 1, 'Giusto! Il pallino scorre sulla linea rossa, quindi cambia la X.'], ['Y', 0, 'No. La Y è la linea verde: va su e giù. Qui il pallino scorre sulla linea rossa.'], ['Z', 0, 'No. La Z è la linea blu, che in questa vista va a destra.']]},
+ {tipo:'q', sez:SG, q:['La vista è girata. Il pallino sta sullo 0.', 'Tuttavia noi vogliamo che il pallino vada a destra.', 'Come facciamo? Scrivi 3 nella casella giusta.'],
+  prepara(){ this.o = pianoGiro({g:90, caselle:true}); casellaDaScrivere(this, 'xyz', 2, '3', 'Giusto! In questa vista a destra va la linea blu, la Z.', 'Il 3 va nella casella Z.');
+    document.querySelectorAll('.casella-scrivi').forEach(e => e.placeholder = '0'); },
+  async dopo(g){ const n = document.querySelectorAll('.caselle-assi .num')[2]; if(n) n.textContent = '3'; await muoviGiro(this.o, [0, 0, 3], g); }},
+
+ /* ===== Position ===== */
+ {tipo:'anim', sez:S3, lista:NPOS,
+  desc:['Nell\'<i>Inspector</i> c\'è il riquadro <i>Transform</i>. La prima riga è <i>Position</i>.', '<i>Position</i> = dove sta l\'oggetto. Ha tre caselle, X, Y e Z.', 'Adesso cambiamo un numero alla volta e guardiamo dove va <i>Obstacle</i>.'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); },
+  async gira(g){ const o = this.o, R = RS('pos');
+    fase('Le linee trasparenti sono gli assi. La rossa X va a destra, la verde Y va in su, la blu Z va lontano.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('Adesso <i>Obstacle</i> ha Z 25. Sta 25 metri davanti al veicolo.'); freccia(R, true); asse('pos', 2, true); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); fase(''); await scriviAsse('pos', 2, '50', g); if(!vivo(g)) return; await scivola(o, [0, 0, 25], [0, 0, 50], g); if(!vivo(g)) return;
+    fase('Se scrivi 50 nella casella Z, <i>Obstacle</i> va più lontano, lungo la linea blu.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    asse('pos', 2, false); asse('pos', 1, true); fase(''); await scriviAsse('pos', 1, '5', g); if(!vivo(g)) return; await scivola(o, [0, 0, 50], [0, 5, 50], g); if(!vivo(g)) return;
+    fase('Se scrivi 5 nella casella Y, <i>Obstacle</i> sale in aria, lungo la linea verde.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await scriviAsse('pos', 1, '0', g); if(!vivo(g)) return; await scivola(o, [0, 5, 50], [0, 0, 50], g); if(!vivo(g)) return;
+    fase('Adesso la Y è di nuovo 0. <i>Obstacle</i> è di nuovo sulla strada.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    asse('pos', 1, false); asse('pos', 0, true); fase(''); await scriviAsse('pos', 0, '4', g); if(!vivo(g)) return; await scivola(o, [0, 0, 50], [4, 0, 50], g); if(!vivo(g)) return;
+    fase('Se scrivi 4 nella casella X, <i>Obstacle</i> va a destra del veicolo, lungo la linea rossa.'); }},
+ {tipo:'anim', sez:S3, lista:NPOS,
+  desc:['Sullo schermo la linea blu Z sembra salire, come la linea verde Y. Tuttavia sono due direzioni diverse.', 'Adesso guardiamo bene la linea blu Z e la linea verde Y.', '<i>Obstacle</i> parte da terra, sulla strada.'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); },
+  async gira(g){ const o = this.o;
+    fase(''); asse('pos', 2, true); await scriviAsse('pos', 2, '50', g); await scivola(o, [0, 0, 25], [0, 0, 50], g); if(!vivo(g)) return;
+    fase('Z 50: <i>Obstacle</i> scorre sulla linea blu. Resta a terra e va lontano.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await scriviAsse('pos', 2, '25', g); await scivola(o, [0, 0, 50], [0, 0, 25], g); asse('pos', 2, false); asse('pos', 1, true); await scriviAsse('pos', 1, '5', g); await scivola(o, [0, 0, 25], [0, 5, 25], g); if(!vivo(g)) return;
+    fase('Y 5: <i>Obstacle</i> sale sulla linea verde. Si stacca da terra e sotto resta la sua ombra.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('Questo significa che, quando <i>Obstacle</i> sale sullo schermo, i casi sono due. Se cambia la Y, va in aria. Se invece cambia la Z, va lontano e resta a terra.'); }},
+ {tipo:'q', sez:S3, q:['<i>Obstacle</i> è staccato da terra e sotto si vede la sua ombra.', 'Quale numero è cambiato?'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp(null); posa(this.o, 0, 5, 25); },
+  s:[['Y', 1, 'Giusto! Solo la Y stacca <i>Obstacle</i> da terra.'], ['X', 0, 'No. Con la X <i>Obstacle</i> va di lato e resta a terra, con l\'ombra attaccata.'], ['Z', 0, 'No. Con la Z <i>Obstacle</i> resta a terra e va avanti.']],
+  async dopo(g){ isp('Obstacle', OBS({pos:'0, 5, 25'})); capt(this, '<i>Obstacle</i> ha Y 5: è in aria.'); }},
+ {tipo:'q', sez:S3, q:['<i>Obstacle</i> va verso destra e resta a terra.', 'Quale numero cambia?'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp(null); giraCassa(this.o, [0, 0, 25], [5, 0, 25]); },
+  s:[['X', 1, 'Giusto! Resta a terra e va a destra del veicolo: è la X.'], ['Y', 0, 'No. La Y stacca <i>Obstacle</i> da terra. Qui invece resta a terra.'], ['Z', 0, 'No. La Z lo porta avanti, lungo la linea blu.']],
+  async dopo(g){ isp('Obstacle', OBS({pos:'5, 0, 25'})); await scivola(this.o, [0, 0, 25], [5, 0, 25], g); capt(this, '<i>Obstacle</i> ha X 5: è ancora a terra.'); }},
+ {tipo:'q', sez:S3, q:['<i>Obstacle</i> sta in mezzo alla strada.', 'Tuttavia noi vogliamo che vada a destra del veicolo, restando a terra.', 'Come facciamo? Scrivi 4 nella casella giusta, la X.'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); casellaDaScrivere(this, 'pos', 0, '4', 'Giusto! Con X 4 <i>Obstacle</i> va a destra del veicolo, a terra.', 'Nella casella X va 4.'); },
+  async dopo(g){ const r = document.querySelector(RS('pos')); const n = r && r.querySelectorAll('.num')[0]; if(n) n.textContent = '4'; await scivola(this.o, [0, 0, 25], [4, 0, 25], g); }},
+ {tipo:'q', sez:S3, q:['<i>Obstacle</i> si sposta lungo la linea rossa.', 'Quale numero cambia?'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp(null); giraCassa(this.o, [0, 0, 25], [4, 0, 25]); },
+  s:[['X', 1, 'Giusto! La linea rossa è la X: va verso la destra del veicolo.'], ['Y', 0, 'No. La Y è la linea verde: sale in aria.'], ['Z', 0, 'No. La Z è la linea blu: va avanti lungo la strada.']],
+  async dopo(g){ isp('Obstacle', OBS({pos:'4, 0, 25'})); await scivola(this.o, [0, 0, 25], [4, 0, 25], g); capt(this, 'Cambia la X: <i>Obstacle</i> ha X 4.'); }},
+ {tipo:'q', sez:S3, q:['<i>Obstacle</i> sta sulla strada.', 'Tuttavia noi vogliamo che salga in aria.', 'Come facciamo? Quale numero cambiamo:'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); },
+  s:[['Y', 1, 'Giusto! La Y è la linea verde: va su e giù.'], ['X', 0, 'No. La X è la linea rossa: <i>Obstacle</i> resta a terra e va a destra del veicolo.'], ['Z', 0, 'No. La Z è la linea blu: <i>Obstacle</i> resta a terra e va avanti.']],
+  async dopo(g){ riga('pos', {v:'0, 5, 25'}); await scivola(this.o, [0, 0, 25], [0, 5, 25], g); capt(this, 'Cambia la Y: <i>Obstacle</i> sale in aria.'); }},
+ {tipo:'q', sez:S3, q:['La strada è lunga 100 metri. <i>Obstacle</i> ha Z 25, quindi sta vicino al veicolo.', 'Tuttavia noi vogliamo che <i>Obstacle</i> stia più lontano, verso il fondo della strada.', 'Come facciamo? Che numero scrivi nella casella Z di <i>Obstacle</i>:'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); asse('pos', 2, true); },
+  s:[['75', 1, 'Giusto! Con Z 75 <i>Obstacle</i> va verso il fondo della strada, lontano dal veicolo.'], ['0', 0, 'No. Con Z 0 <i>Obstacle</i> va proprio dove sta il veicolo.'], ['-25', 0, 'No. Con Z -25 <i>Obstacle</i> va dietro al veicolo.']],
+  async dopo(g){ riga('pos', {v:'0, 0, 75'}); await scivola(this.o, [0, 0, 25], [0, 0, 75], g); capt(this, 'Adesso <i>Obstacle</i> ha Z 75: sta verso il fondo della strada.'); }},
+ {tipo:'q', sez:S3, q:['<i>Obstacle</i> ha Z 25.', 'Scrivi 50 nella casella Z di <i>Obstacle</i>.'],
+  prepara(){ this.o = scenaStrada({assi:true}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS()); casellaDaScrivere(this, 'pos', 2, '50', 'Giusto! <i>Obstacle</i> sta a 50 metri dal veicolo.', 'Nella casella Z va 50.'); },
+  async dopo(g){ const r = document.querySelector(RS('pos')); const n = r && r.querySelectorAll('.num')[2]; if(n) n.textContent = '50'; await scivola(this.o, [0, 0, 25], [0, 0, 50], g); capt(this, 'Adesso <i>Obstacle</i> ha Z 50.'); }},
+
+ {tipo:'anim', sez:SL, lista:NGIRO,
+  desc:['Adesso giriamo la vista sulla strada. Guardiamo dal fianco destro del veicolo.', 'La strada va di lato. Gli assi sono sempre quelli: rossa X, verde Y, blu Z.', 'Cambia solo il verso in cui li vedi.'],
+  prepara(){ this.o = scenaLato(); },
+  async gira(g){ const o = this.o;
+    fase('In questa vista la blu Z va a destra, lungo la strada. La rossa X viene verso di te.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); asse('pos', 2, true); await scriviAsse('pos', 2, '50', g); await scivolaLato(o, [0, 25], [0, 50], g); if(!vivo(g)) return;
+    fase('Se scrivi 50 nella casella Z, <i>Obstacle</i> va più avanti sulla strada. Per questo sullo schermo va a destra.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    asse('pos', 2, false); asse('pos', 0, true); fase(''); await scriviAsse('pos', 0, '4', g); await scivolaLato(o, [0, 50], [4, 50], g); if(!vivo(g)) return;
+    fase('Se scrivi 4 nella casella X, <i>Obstacle</i> va a destra del veicolo. Per questo sullo schermo viene verso di te.'); }},
+ {tipo:'q', sez:SL, q:['La vista è girata. <i>Obstacle</i> va avanti lungo la strada, verso destra.', 'Quale numero cambia?'],
+  prepara(){ this.o = scenaLato(); isp(null); ripetiLato(this.o, [0, 25], [0, 70]); },
+  s:[['Z', 1, 'Giusto! <i>Obstacle</i> scorre sulla linea blu, la Z.'], ['X', 0, 'No. La X è la linea rossa, che in questa vista viene verso di te.'], ['Y', 0, 'No. La Y stacca <i>Obstacle</i> da terra.']],
+  async dopo(g){ isp('Obstacle', OBS({pos:'0, 0, 70'})); await scivolaLato(this.o, [0, 25], [0, 70], g); capt(this, 'Cambia la Z: <i>Obstacle</i> ha Z 70.'); }},
+ {tipo:'q', sez:SL, q:['La vista è girata. <i>Obstacle</i> viene verso di te e resta a terra.', 'Quale numero cambia?'],
+  prepara(){ this.o = scenaLato(); isp(null); ripetiLato(this.o, [0, 25], [5, 25]); },
+  s:[['X', 1, 'Giusto! <i>Obstacle</i> scorre sulla linea rossa, la X.'], ['Z', 0, 'No. La Z è la linea blu, che in questa vista va lungo la strada.'], ['Y', 0, 'No. La Y stacca <i>Obstacle</i> da terra. Qui resta a terra.']],
+  async dopo(g){ isp('Obstacle', OBS({pos:'5, 0, 25'})); await scivolaLato(this.o, [0, 25], [5, 25], g); capt(this, 'Cambia la X: <i>Obstacle</i> ha X 5.'); }},
+
+ /* ===== Play ===== */
+ {tipo:'anim', sez:S4,
+  desc:['In alto al centro di Unity c\'è il pulsante <i>Play</i>. Con <i>Play</i> il gioco parte.', 'Quando il gioco è acceso, il pulsante <i>Play</i> è blu.', 'Per fermare il gioco si clicca di nuovo <i>Play</i>.'],
+  prepara(){ this.o = scenaStrada({z:80}); hier(H3()); projU('Assets', CARTELLE); isp(null); schede('Game'); },
+  async gira(g){ const o = this.o;
+    fase('Se clicchi <i>Play</i>, il gioco parte.'); await indica('#play', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); play(true); fase('Adesso il gioco è acceso. Il pulsante <i>Play</i> è blu.'); await tween(2600, p => muovi(o.car, ...PS(0, 60 * p)), g); if(!vivo(g)) return; await indica('#play', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); play(false); muovi(o.car, ...PS(0, 0)); fase('Se clicchi di nuovo <i>Play</i>, il gioco si ferma. Il pulsante non è più blu.'); }},
+ {tipo:'q', sez:S4, q:['Il gioco è fermo: <i>Play</i> è grigio.', 'Fai partire il gioco.'],
+  prepara(){ const x = this, o = this.o = scenaStrada({z:80}); hier(H3()); projU('Assets', CARTELLE); isp(null); schede('Game');
+    const pl = $('#play'); pl.disabled = false; pl.classList.add('invita');
+    let fase2 = false;
+    pl.onclick = () => { if(!fase2){ fase2 = true; play(true); pl.classList.remove('invita'); scriviEsito(true, 'Giusto! Il gioco è acceso: <i>Play</i> è blu e nella <i>Game</i> il veicolo corre.');
+        tween(2600, p => muovi(o.car, ...PS(0, 60 * p)), GEN);
+        $('#domanda').insertAdjacentHTML('beforeend', '<p>Adesso ferma il gioco.</p>'); pl.classList.add('invita'); return; }
+      pl.disabled = true; pl.classList.remove('invita'); play(false); muovi(o.car, ...PS(0, 0)); chiudiDomanda(x, true, 'Giusto! Il gioco è fermo: <i>Play</i> non è più blu.', {}); }; }},
+
+ /* ===== Rotation ===== */
+ {tipo:'anim', sez:S5, lista:NROT,
+  desc:['<i>Main Camera</i> è la telecamera. Nella <i>Game</i> vedi quello che vede lei.', 'Nel riquadro <i>Transform</i> di <i>Main Camera</i> la seconda riga è <i>Rotation</i>.', '<i>Rotation</i> = come è girato l\'oggetto. Adesso cambiamo la casella X della <i>Rotation</i>.'],
+  prepara(){ this.o = scenaCamera(); hier(H3()); sel('MainCamera'); projU('Assets', CARTELLE); isp('Main Camera', [TRF('0, 5, -7', '0, 0, 0')]); },
+  async gira(g){ const o = this.o, R = RS('rot');
+    fase('Adesso la <i>Rotation</i> X è 0. La telecamera guarda dritta e vedi tanto cielo.'); freccia(R, true); asse('rot', 0, true); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); fase(''); await scriviAsse('rot', 0, '20', g); if(!vivo(g)) return; await giraCamera(o, 0, 20, g); if(!vivo(g)) return;
+    fase('Se scrivi 20, la telecamera si gira in giù. Nella <i>Game</i> vedi la strada dall\'alto.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase(''); await scriviAsse('rot', 0, '-40', g); if(!vivo(g)) return; await giraCamera(o, 20, -40, g); if(!vivo(g)) return;
+    fase('Se invece scrivi -40, la telecamera si gira in su. Nella <i>Game</i> vedi quasi solo cielo.'); }},
+ {tipo:'q', sez:S5, q:['Nel <i>Transform</i> di <i>Main Camera</i> la <i>Rotation</i> X è 0. Nella <i>Game</i> vedi tanto cielo e la strada piccola.', 'Tuttavia noi vogliamo che la telecamera guardi la strada dall\'alto.', 'Come facciamo? Che numero scrivi nella casella X della <i>Rotation</i> di <i>Main Camera</i>:'],
+  prepara(){ this.o = scenaCamera(); hier(H3()); sel('MainCamera'); projU('Assets', CARTELLE); isp('Main Camera', [TRF('0, 5, -7', '0, 0, 0')]); asse('rot', 0, true); },
+  s:[['20', 1, 'Giusto! Con 20 la telecamera si gira in giù, quindi vedi la strada dall\'alto.'], ['-40', 0, 'No. Con -40 la telecamera si gira in su, quindi vedi quasi solo cielo.'], ['5', 0, 'No. Con 5 la telecamera si gira appena in giù, quindi vedi ancora tanto cielo.']],
+  async dopo(g){ riga('rot', {v:'20, 0, 0'}); await giraCamera(this.o, 0, 20, g); capt(this, 'Con 20 nella <i>Game</i> compare la strada dall\'alto.'); }},
+
+ /* ===== Uno script sul veicolo ===== */
+ {tipo:'anim', sez:S6,
+  desc:['Uno script = le istruzioni che dicono a un oggetto cosa fare. Lo script <i>PlayerController</i> fa andare avanti il veicolo.', 'Lo script sta nella <i>Project</i>, nella cartella <i>Scripts</i>. Da solo però non fa niente.', 'Per far funzionare lo script sul veicolo, lo si trascina dentro la riga <i>Vehicle</i>, nella <i>Hierarchy</i>.'],
+  prepara(){ this.o = scenaStrada(); hier(H3()); sel('Vehicle'); projU('Assets › Scripts', SCRIPTS); isp('Vehicle', VEH()); },
+  async gira(g){ const o = this.o;
+    fase(''); await notaSinistra('Questo è lo script <i>PlayerController</i>. Adesso sta solo nella <i>Project</i>.', '#p-PlayerController', g); $('#p-PlayerController').classList.add('evid-b'); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); fase(''); await vola('#p-PlayerController', '#h-Vehicle', g, {chip:'PlayerController', via:viaSu, scritta:'Se trascini <i>PlayerController</i> dentro la riga <i>Vehicle</i>, lo script entra nel veicolo.'}); $('#h-Vehicle').classList.add('sopra'); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); $('#h-Vehicle').classList.remove('sopra'); isp('Vehicle', VEH({pc:true, cpc:'gialla'})); fase(''); await nota('Adesso nell\'<i>Inspector</i> di <i>Vehicle</i> c\'è il riquadro <i>Player Controller (Script)</i>. Quindi lo script è dentro il veicolo.', '.comp[data-c="pc"]', g); }},
+ {tipo:'q', tel:true, sez:S6, q:['Trascina lo script <i>PlayerController</i> dentro la riga <i>Vehicle</i>.'],
+  prepara(){ scenaStrada(); hier(H3(), {clic:['MainCamera', 'Vehicle', 'Obstacle', 'vuoto']}); projU('Assets › Scripts', SCRIPTS, {clic:true}); isp(null);
+    mettiDest({'#h-Vehicle':'veh', '#h-Obstacle':'obs', '#h-vuoto':'vuoto'});
+    document.querySelectorAll('#hier .voce').forEach(v => { if(v.dataset.k === 'MainCamera') v.dataset.dest = 'cam'; });
+    domandaTrascina(this, $('#p-PlayerController'), {
+      veh:[1, 'Giusto! <i>Vehicle</i> è il veicolo del gioco. Adesso ha il riquadro <i>Player Controller (Script)</i>, le istruzioni che lo fanno andare avanti.', 'dentro la riga Vehicle', () => { sel('Vehicle'); isp('Vehicle', VEH({pc:true, cpc:'gialla'})); }],
+      cam:[0, 'No, lo script va dentro la riga <i>Vehicle</i>.', 'dentro la riga Vehicle'],
+      obs:[0, 'No, lo script va dentro la riga <i>Vehicle</i>.', 'dentro la riga Vehicle'],
+      vuoto:[0, 'No, lo script va dentro la riga <i>Vehicle</i>.', 'dentro la riga Vehicle']}); },
+  async dopo(g){ if(!this.sbagliata) return; await pausa(1500, g); if(!vivo(g)) return; document.querySelectorAll('#hier .sbagliata').forEach(e => e.classList.remove('sbagliata'));
+    await vola('#p-PlayerController', '#h-Vehicle', g, {chip:'PlayerController', via:viaSu}); if(!vivo(g)) return; togliFrecce(); sel('Vehicle'); isp('Vehicle', VEH({pc:true, cpc:'gialla'})); }},
+
+ /* ===== Speed ===== */
+ {tipo:'anim', sez:S7,
+  desc:['Dentro <i>Vehicle</i> c\'è lo script <i>PlayerController</i>. Nell\'<i>Inspector</i> si vede come riquadro <i>Player Controller (Script)</i>.', 'Nel riquadro c\'è la riga <i>Speed</i>. <i>Speed</i> = la velocità del veicolo, in metri al secondo.', 'Il numero si cambia nell\'<i>Inspector</i>, senza toccare lo script.'],
+  prepara(){ this.o = scenaStrada({z:200}); hier(H3().filter(v => v.k !== 'Obstacle')); sel('Vehicle'); projU('Assets › Scripts', SCRIPTS); isp('Vehicle', VEH({pc:true, speed:'5'})); schede('Game'); },
+  async gira(g){ const o = this.o, R = RS('speed');
+    fase('Adesso <i>Speed</i> è 5. Premi ▶ Play.'); freccia(R, true); await premiPlay(g); if(!vivo(g)) return; togliFrecce();
+    fase(''); await corsa(o, 5, g, 25); if(!vivo(g)) return;
+    fase('Il veicolo va piano: 5 metri al secondo.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    play(false); muovi(o.car, ...PS(0, 0)); fase(''); freccia(R, true); await scriviV('speed', '20', g); if(!vivo(g)) return; togliFrecce();
+    fase('Se scrivi 20 nella riga <i>Speed</i>, il veicolo va più veloce. Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return;
+    fase(''); await corsa(o, 20, g, 100); if(!vivo(g)) return;
+    fase('Con <i>Speed</i> 20 il veicolo va più veloce: 20 metri al secondo.'); }},
+ {tipo:'q', sez:S7, q:['<i>Vehicle</i> ha <i>Speed</i> 5. Va piano e ci mette molto ad arrivare in fondo alla strada.', 'Tuttavia noi vogliamo che <i>Vehicle</i> vada più veloce.', 'Come facciamo? Che numero scrivi nella riga <i>Speed</i> di <i>Vehicle</i>:'],
+  prepara(){ this.o = scenaStrada({z:200}); hier(H3().filter(v => v.k !== 'Obstacle')); sel('Vehicle'); projU('Assets › Scripts', SCRIPTS); isp('Vehicle', VEH({pc:true, speed:'5'})); riga('speed', {evid:true}); },
+  s:[['25', 1, 'Giusto! Con 25 il veicolo fa 25 metri al secondo, quindi va più veloce.'], ['1', 0, 'No. Con 1 il veicolo fa 1 metro al secondo, quindi va ancora più piano.'], ['3', 0, 'No. Con 3 il veicolo fa 3 metri al secondo, quindi va ancora più piano.']],
+  async dopo(g){ riga('speed', {v:'25'}); capt(this, 'Con <i>Speed</i> 25 il veicolo corre veloce lungo la strada.'); await corsa(this.o, 25, g, 100); }},
+
+ /* ===== Add Component ===== */
+ {tipo:'anim', sez:S8,
+  desc:['Il veicolo e l\'ostacolo hanno una forma che si tocca. Tuttavia nessuno dei due sente gli urti, quindi il veicolo passa attraverso l\'ostacolo.', 'Per fargli sentire gli urti serve il componente <i>Rigidbody</i>.', 'Un componente si aggiunge con il pulsante <i>Add Component</i>, in fondo all\'<i>Inspector</i>.'],
+  prepara(){ this.o = scenaStrada({z:45}); hier(H3()); sel('Vehicle'); projU('Assets', CARTELLE); isp('Vehicle', VEH()); addComp(); schede('Game'); },
+  async gira(g){ const o = this.o;
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase(''); await urto(o, 'attraverso', g); if(!vivo(g)) return;
+    fase('Il veicolo non ha il <i>Rigidbody</i>, quindi passa attraverso l\'ostacolo.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    play(false); muovi(o.car, ...PS(0, 0)); fase(''); await notaSinistra('Questo è il pulsante <i>Add Component</i>.', '#addComp', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); $('#cercaComp').hidden = false; const t = $('#cercaT'); for(const ch of 'Rigidbody'){ if(!vivo(g)) return; t.textContent += ch; await pausa(150, g); }
+    $('#cercaComp').insertAdjacentHTML('afterend', '<div class="trovata"><i>Rigidbody</i></div>');
+    fase('Se clicchi <i>Add Component</i> e scrivi <i>Rigidbody</i>, compare la riga <i>Rigidbody</i>. Se poi la clicchi, e fai lo stesso su <i>Obstacle</i>, tutti e due hanno il <i>Rigidbody</i>.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    isp('Vehicle', VEH({rb:true, mass:'1', crb:'gialla'})); fase(''); await pausa(1600, g); if(!vivo(g)) return; sel('Obstacle'); isp('Obstacle', OBS({rb:true, mass:'1', pos:'0, 0, 45', crb:'gialla'})); await nota('Adesso <i>Vehicle</i> e <i>Obstacle</i> hanno il riquadro <i>Rigidbody</i>.', '.comp[data-c="rb"]', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    togliFrecce(); fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase(''); await urto(o, 'vola', g); if(!vivo(g)) return;
+    fase('Con il <i>Rigidbody</i> il veicolo urta l\'ostacolo e lo sbalza via.'); }},
+ {tipo:'q', sez:S8, q:['Il veicolo passa attraverso l\'ostacolo.', 'Tuttavia noi vogliamo che il veicolo urti l\'ostacolo.', 'Come facciamo? Con <i>Add Component</i> aggiungiamo a tutti e due:'],
+  prepara(){ this.o = scenaStrada({z:45}); hier(H3()); sel('Vehicle'); projU('Assets', CARTELLE); isp('Vehicle', VEH()); addComp(); },
+  s:[['Rigidbody', 1, 'Giusto! Con il <i>Rigidbody</i> il veicolo e l\'ostacolo sentono gli urti.'], ['Mesh Renderer', 0, 'No. Il <i>Mesh Renderer</i> fa solo vedere l\'oggetto. Il veicolo passa attraverso lo stesso.'], ['Audio Source', 0, 'No. <i>Audio Source</i> fa uscire un suono. Il veicolo passa attraverso lo stesso.']],
+  async dopo(g){ isp('Vehicle', VEH({rb:true, mass:'1', crb:'gialla'})); capt(this, 'Con il <i>Rigidbody</i> il veicolo urta l\'ostacolo e lo sbalza via.'); await urto(this.o, 'vola', g); }},
+
+ /* ===== Mass ===== */
+ {tipo:'anim', sez:S9, lista:NMASS,
+  desc:['<i>Vehicle</i> e <i>Obstacle</i> hanno tutti e due il riquadro <i>Rigidbody</i>, quindi sentono gli urti.', 'Nel riquadro <i>Rigidbody</i> c\'è la riga <i>Mass</i>. <i>Mass</i> = il peso dell\'oggetto.', 'Quando il veicolo urta l\'ostacolo, più l\'ostacolo è leggero, più vola lontano.'],
+  prepara(){ const o = this.o = scenaStrada({z:45}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS({rb:true, mass:'50', pos:'0, 0, 45'})); schede('Game');
+    ret(o, 'eV', o.s, 330, 285, '<i>Mass</i> 1000', 172, 254); ret(o, 'eO', o.s, 480, 205, '<i>Mass</i> 50', PS(0, 45)[0] + 22, PS(0, 45)[1] + 2); },
+  async gira(g){ const o = this.o, R = RS('mass');
+    fase('Abbiamo scritto <i>Mass</i> 1000 su <i>Vehicle</i> e 50 su <i>Obstacle</i>. Premi ▶ Play.'); freccia(R, true); await premiPlay(g); if(!vivo(g)) return; togliFrecce();
+    o.eV.style.display = o.eO.style.display = 'none'; fase(''); await urto(o, 'vola', g); if(!vivo(g)) return;
+    fase('<i>Obstacle</i> è leggero, quindi vola via lontano.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    play(false); posa(o, 0, 0, 45); o.ob._in.setAttribute('transform', ''); muovi(o.car, ...PS(0, 0)); fase(''); freccia(R, true); await scriviV('mass', '900', g); if(!vivo(g)) return; togliFrecce();
+    ret(o, 'eO', o.s, 480, 205, '<i>Mass</i> 900', PS(0, 45)[0] + 22, PS(0, 45)[1] + 2); o.eV.style.display = '';
+    fase('Se scrivi 900, l\'ostacolo pesa quasi come il veicolo. Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return;
+    o.eV.style.display = o.eO.style.display = 'none'; fase(''); await urto(o, 'spinge', g); if(!vivo(g)) return;
+    fase('Adesso <i>Obstacle</i> è pesante, quindi il veicolo lo spinge piano e non lo fa volare.'); }},
+ {tipo:'q', sez:S9, q:['<i>Vehicle</i> ha <i>Mass</i> 1000. <i>Obstacle</i> ha <i>Mass</i> 900. Il veicolo lo spinge piano e non lo fa volare.', 'Tuttavia noi vogliamo che <i>Vehicle</i> sbalzi via <i>Obstacle</i>, lontano.', 'Come facciamo? Che numero scrivi nella riga <i>Mass</i> di <i>Obstacle</i>:'],
+  prepara(){ const o = this.o = scenaStrada({z:45}); hier(H3()); sel('Obstacle'); projU('Assets', CARTELLE); isp('Obstacle', OBS({rb:true, mass:'900', pos:'0, 0, 45'})); riga('mass', {evid:true});
+    ret(o, 'eV', o.s, 330, 285, '<i>Mass</i> 1000', 172, 254); ret(o, 'eO', o.s, 480, 205, '<i>Mass</i> 900', PS(0, 45)[0] + 22, PS(0, 45)[1] + 2); },
+  s:[['100', 1, 'Giusto! Con 100 l\'ostacolo pesa molto meno del veicolo, quindi vola via lontano.'], ['5000', 0, 'No. Con 5000 l\'ostacolo pesa più del veicolo, quindi si muove ancora meno.'], ['2000', 0, 'No. Con 2000 l\'ostacolo pesa più del veicolo, quindi non vola.']],
+  async dopo(g){ const o = this.o; riga('mass', {v:'100'}); o.eV.style.display = o.eO.style.display = 'none'; capt(this, 'Con <i>Mass</i> 100 il veicolo sbalza via <i>Obstacle</i>.'); await urto(o, 'vola', g); }}
+];
+
+S.forEach((x, i) => x.id = i); S.filter(x => x.tipo === 'q').forEach((x, i) => x.n = i + 1); const NQ = S.filter(x => x.tipo === 'q').length;
+
+/* ---------- domanda 12: mettere in ordine i passi, cliccando o trascinando ---------- */
+function mettiOrdine(x, ord, cls){ const sl = document.querySelectorAll('#ordine .slot');
+  sl.forEach((s, i) => { s.classList.remove('giusta', 'sbagliata'); if(cls) s.classList.add(cls); const id = ord[i]; s.querySelector('.dentro').innerHTML = id ? `<div class="pezzo fermo" data-id="${id}">${x.passi[id]}</div>` : ''; }); }
+function domandaOrdine(x){ const ord = [null, null, null, null, null]; let chiusa = false;
+  $('#vis').innerHTML = '<div class="ordine" id="ordine">' + ord.map((_, i) => `<div class="slot" data-slot="${i}"><span class="n">${i + 1}.</span><span class="dentro" style="flex:1;display:flex"></span></div>`).join('') + '</div>';
+  const pool = {};
+  const rendi = () => { document.querySelectorAll('#ordine .slot').forEach((s, i) => { const id = ord[i], d = s.querySelector('.dentro'); d.innerHTML = '';
+      if(id){ const b = document.createElement('div'); b.className = 'pezzo' + (chiusa ? ' fermo' : ''); b.setAttribute('role', 'button'); b.tabIndex = 0;  /* il passo messo si toglie con un clic; non è un <button>, così prima si scelgono i passi da mettere */ b.innerHTML = x.passi[id]; b.onclick = () => { if(chiusa) return; ord[i] = null; rendi(); }; d.appendChild(b); } });
+    Object.entries(pool).forEach(([id, b]) => b.hidden = ord.includes(+id));
+    if(ord.every(Boolean)) valuta(); };
+  const metti = (id, i) => { if(chiusa) return; const j = ord.indexOf(id); if(j >= 0) ord[j] = null; if(i === undefined) i = ord.indexOf(null); if(i < 0) return; ord[i] = id; rendi(); };
+  const valuta = () => { chiusa = true; const pos = {}; ord.forEach((id, i) => pos[id] = i);
+    const giusta = {frase:'L\'ordine giusto è quello qui sopra, in verde. ', why:'Giusto. Prima nasce la zona, poi lo script entra dentro, infine nella casella va il barile.'};
+    document.querySelectorAll('.pezzo').forEach(b => b.classList.add('fermo'));
+    let why = null;
+    if(pos[2] < pos[1] || pos[3] < pos[1]) why = 'No. Prima serve il cubo, poi lo cambiamo.';
+    else if(pos[4] < pos[1]) why = 'No. Lo script va dentro la riga di un oggetto che c\'è già.';
+    else if(pos[5] < pos[4]) why = 'No. La casella <i>Barile</i> compare solo quando lo script è dentro <i>ZonaBarile</i>.';
+    document.querySelectorAll('#ordine .slot').forEach(s => s.classList.add(why ? 'sbagliata' : 'giusta'));
+    chiudiDomanda(x, !why, why || giusta.why, giusta); };
+  mescola([1, 2, 3, 4, 5]).forEach(id => { const b = document.createElement('button'); b.type = 'button'; b.className = 'passo'; b.innerHTML = x.passi[id]; pool[id] = b; $('#scelte').appendChild(b);
+    trascinabile(b, '#ordine .slot', d => metti(id, +d.dataset.slot), () => metti(id)); }); }
+
+/* ---------- motore ---------- */
+/* telefono: scritta, domanda e risposte subito sotto la scena, sopra le finestre (revisore 29/11/2026) */
+function posizionaTel(){ const c = document.querySelector('.c-sc'); if(!TEL() || !c) return; const d = $('#didasc'); if(d) c.appendChild(d);
+  if($('#domanda').innerHTML){ c.appendChild($('#domanda')); c.appendChild($('#scelte')); } }
+function rimettiTel(){ const es = $('#esito'); es.before($('#domanda')); es.before($('#scelte')); }
+function pulisci(){ GEN++; rimettiTel(); segnale(false); if(PLAY_VAI) PLAY_VAI(); ['#sez', '#intro', '#desc', '#note', '#vis', '#domanda', '#scelte'].forEach(k => $(k).innerHTML = ''); scriviEsito(true, '');
+  ['#avanti', '#rivedi'].forEach(k => { $(k).hidden = true; $(k).disabled = false; }); ['#btnPerche', '#btnContinua'].forEach(k => { const e = $(k); if(e) e.remove(); });
+  togliFrecce(); document.querySelectorAll('.fantasma').forEach(e => e.remove()); }
+async function avviaAnim(x, g){ try { await x.gira(g); } catch(e){ console.error(e); } if(!vivo(g)) return;
+  $('#rivedi').hidden = false; mostraAvanti();
+  if(x.perche){ const b = document.createElement('button'); b.type = 'button'; b.id = 'btnPerche'; b.className = 'btn btn-aiuto btn-perche'; b.innerHTML = x.perche.bottone; $('#tasti').insertBefore(b, $('#avanti'));
+    b.onclick = () => { b.remove(); x.perche.mostra.call(x, g); }; } }
+function mostra(){
+  pulisci(); window.scrollTo(0, 0); const g = GEN;
+  if(passo >= SEQ.length) return fine();
+  const x = SEQ[passo]; $('#sez').textContent = x.sez;
+  /* numero su ogni schermata, anche le animazioni, così l'insegnante può dire quale (utente 2/12/2026: "Se tu su Unity mi mettessi il numero degli esercizi, io potrei anche dirti quale esercizio precisamente è") */
+  const NUM = `Esercizio ${passo + 1} di ${SEQ.length}` + (x.ripetuta ? ' · di nuovo' : '');
+  if(x.tipo === 'anim'){ $('#conta').textContent = NUM;
+    $('#desc').innerHTML = x.desc ? x.desc.map(r => '<div>' + r + '</div>').join('') : '';
+    $('#note').innerHTML = x.lista ? '<div class="note-tit">Note</div>' + teoria(x.lista) : '';
+    x.prepara(); posizionaTel(); avviaAnim(x, g);
+    $('#rivedi').onclick = () => { GEN++; const gg = GEN; $('#rivedi').hidden = true; $('#avanti').hidden = true; ['#btnPerche', '#btnContinua'].forEach(k => { const e = $(k); if(e) e.remove(); }); togliFrecce(); x.prepara(); posizionaTel(); avviaAnim(x, gg); };
+    return; }
+  $('#conta').textContent = NUM;
+  $('#domanda').innerHTML = x.q.map((t, i) => '<p>' + (i === 0 ? (passo + 1) + '. ' : '') + t + '</p>').join('') + (x.tel ? '<p class="solo-tel">Sul telefono: tocca l\'oggetto, poi tocca il posto.</p>' : '');
+  PLAY_ATTESA = new Promise(r => PLAY_VAI = r); PLAY_RICHIESTO = false;
+  if(x.prepara) x.prepara(g);
+  if(x.s) scelte(x);
+  posizionaTel();
+  const pl = $('#play');
+  if(PLAY_RICHIESTO && pl){ const bloccati = [...document.querySelectorAll('#scelte button, button.r, button.voce')]; bloccati.forEach(b => { b.disabled = true; b.classList.add('bloccata'); }); didasc('Premi ▶ Play.');
+    pl.disabled = false; pl.classList.add('pulsa'); pl.onclick = () => { pl.disabled = true; pl.classList.remove('pulsa'); didasc('Guarda cosa succede.'); PLAY_VAI();
+      /* risposte e riquadro acceso solo a scena finita (controllore delle figure 28/11/2026) */
+      const t0 = Date.now(), dopoScena = () => { if(!vivo(g)) return; if(Date.now() - t0 < 600 || pl.classList.contains('acceso')) return setTimeout(dopoScena, 200);
+        bloccati.forEach(b => { b.disabled = false; b.classList.remove('bloccata'); }); accendiArea(true); }; setTimeout(dopoScena, 200); }; }
+  else { PLAY_VAI(); accendiArea(true); }
+}
+function fine(){ $('#conta').textContent = ''; $('#sez').textContent = '';
+  $('#intro').innerHTML = `<div class="finale"><div class="grande">Bravissimo!</div><p style="font-size:22px">Hai terminato l'esercizio.</p><div style="margin:18px auto 0;max-width:560px;border:4px solid #FFC300;border-radius:12px;background:#FFF8DC;padding:16px 20px"><div style="font-size:30px;font-weight:800">🙋 Chiama l'insegnante</div><p style="font-size:20px;margin:8px 0 0">L'insegnante ti dà la <b>Tappa 1</b> del foglio delle tappe.</p></div></div>`; }
+$('#avanti').onclick = () => { passo++; mostra(); };
+let confRic = null; const rb = $('#ricomincia');
+$('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? Tocca ancora'; confRic = setTimeout(() => { rb.textContent = '↺ Ricomincia'; confRic = null; }, 3000); return; } clearTimeout(confRic); confRic = null; rb.textContent = '↺ Ricomincia'; SEQ = S.map(x => Object.assign({}, x)); passo = 0; punti = 0; mostra(); };
+SEQ = S.map(x => Object.assign({}, x));
+mostra();
+</script>
+
+
+
+
+
+
+
+
+
+
+<script id="navigazione-unica">
+/* NAVIGAZIONE UNICA ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
+   python tools/stile-unico-esercizi.py (utente 24/11/2026, 6A: "Come si fa a ritornare indietro? Voglio ripartire da capo nella 6A, non c'è modo.").
+   Due pulsanti piccoli in alto a destra, staccati come il contatore: «◀ Indietro» (la schermata prima) e «↺ Ricomincia» (dall'inizio). */
+(function(){
+  /* l'aspetto dei pulsanti sta nello stile unico (regola 13 di stile-unico-esercizi.css) */
+  const box=document.createElement('div'); box.className='nav-unica'; box.setAttribute('aria-label','Navigazione');
+  const ind=document.createElement('button'); ind.type='button'; ind.textContent='◀ Indietro';
+  const ric=document.createElement('button'); ric.type='button'; ric.textContent='↺ Ricomincia';
+  box.append(ind,ric); document.body.appendChild(box);
+  /* «◀ Indietro» = il passo visto subito prima, uno alla volta, nell'ordine in cui il ragazzo li ha visti (motore in indietro-esercizi.js, in cima
+     alla pagina; utente 30/11/2026: "Il tasto indietro non funziona, non rispetta tutti i passaggi fatti, fa dei salti aleatori"). Prima tornava al livello
+     prima (vai(attuale-1)) o alla schermata prima della lista (passo-1): saltava tutti i passi dell'animazione e le domande del livello. */
+  const I=()=>window.EC_IND||null;
+  const aggiorna=()=>{ ind.disabled = I() ? !I().puo() : history.length<=1 };
+  ind.onclick=()=>{ if(I()){ if(I().puo())I().indietro() } else history.back(); aggiorna() };
+  if(I())I().cambia=aggiorna;
+  /* due tocchi: il primo chiede conferma, così un tocco per sbaglio non fa perdere l'esercizio (revisione bambino 24/11/2026) */
+  const dueTocchi=b=>{ let pronto=null; const scritta=b.textContent;
+    return e=>{ if(e){ e.preventDefault(); e.stopImmediatePropagation() }
+      if(!pronto){ b.textContent='↺ Sicuro? Tocca ancora'; pronto=setTimeout(()=>{b.textContent=scritta;pronto=null},3000); return }
+      try{ location.reload() }catch(_){ location.href=location.href } } };
+  ric.onclick=dueTocchi(ric);
+  /* «Ricomincia» della pagina, se c'è già, fa la stessa cosa: si tiene uno solo, e ricomincia da capo anche la lista dei passi di Indietro */
+  const suo=document.getElementById('ricomincia');
+  /* e «◀ Indietro» va accanto al suo, non sopra (pagine Unity: Ricomincia nella testata) */
+  if(suo){ ric.hidden=true; ind.className='nav-dentro'; suo.parentElement.insertBefore(ind,suo); box.hidden=true; suo.onclick=null; suo.addEventListener('click',dueTocchi(suo),true) }
+  const sc=document.getElementById('scena');
+  new MutationObserver(aggiorna).observe(sc||document.querySelector('main')||document.body,{childList:true,subtree:!sc});
+  aggiorna();
+})();
+/* scelta cliccata: bordo giallo fermo (regola 19 dello stile unico; utente 24/11/2026, 7A) */
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.scelte button,#scelte button,.tipi button,.opzioni button');if(!b)return;
+  var c=b.parentElement;c.querySelectorAll('button.cliccata').forEach(function(x){x.classList.remove('cliccata')});b.classList.add('cliccata')},true);
+/* BOTTONE UNICO, due gradini (utente 27/11/2026, dopo la U4: "parti con l'illuminazione che c'era prima… l'illuminazione diventa più imponente… dopo magari 10 secondi").
+   Niente più scheda scura né mano (utente 28/11/2026: "la manina che oscura tutto, eccetera, quella la leviamo. Levalo da tutti gli esercizi, sia di Unity che di Roblox").
+   Bottone unico = un solo bottone acceso e visibile sullo schermo (esclusi «◀ Indietro», «↺ Ricomincia» e «Aiuto») e nessuna risposta da scegliere.
+   Il bottone unico prende la classe bottone-unico (illuminazione di prima); dopo FORTE_MS senza clic anche unico-forte (bagliore forte, regola 20 dello stile unico).
+   Il timer riparte a ogni nuovo bottone unico e a ogni clic su un bottone.
+   Bagliore forte dopo 20 secondi, Roblox e Unity (utente 30/11/2026, 5A «Chi brilla?» col tema scuro: "Perché il pulsante comincia a pulsare appunto da subito?
+   … comincia subito, poi diventa molto forte dopo 20 secondi. Invece qua subito parte fortissimo. Cambia le regole e mettela a tutti quanti").
+   Il conto riparte anche quando la pagina torna davanti (scheda cambiata o finestra ridotta): prima il tempo passato in un'altra scheda contava,
+   e al ritorno il bottone era già fortissimo. */
+(function(){
+  var FORTE_MS=20000;
+  var unico=null, dal=0, testo='';
+  /* RISPOSTE DA SCEGLIERE: dopo RISPOSTE_MS senza clic si illuminano tutte insieme, allo stesso modo, senza mano
+     (utente 28/11/2026: "forse dovresti far illuminare le risposte tutte quante… non la mettere in questo caso la mano, sennò potremmo
+     influenzare le risposte. Metti solamente dopo 15 secondi un segnale che si illumina." e "Questa è un'altra logica che va applicata un po' a tutto"). */
+  var RISPOSTE_MS=15000, firmaR='', dalR=0, accese=[];
+  function spegniRisposte(){ accese.forEach(function(x){ x.classList.remove('risposte-richiamo'); }); accese=[]; }
+  function giroRisposte(){
+    var acc=unico?[]:[].filter.call(document.querySelectorAll('button'),function(b){ return !b.disabled&&!b.classList.contains('aspetta-scrittura')&&!escluso(b)&&visibile(b); });
+    if(acc.length<2){ spegniRisposte(); firmaR=''; return; }
+    var f=acc.map(function(b){ return b.textContent; }).join('|');
+    if(f!==firmaR){ firmaR=f; dalR=Date.now(); spegniRisposte(); }
+    if(Date.now()-dalR>=RISPOSTE_MS){ spegniRisposte(); acc.forEach(function(b){ b.classList.add('risposte-richiamo'); }); accese=acc; }
+  }
+  function visibile(e){ if(!e.getClientRects().length)return false; var s=getComputedStyle(e); return s.visibility!=='hidden'&&s.display!=='none'&&e.closest('[hidden]')===null; }
+  /* esclusi anche i pallini dei livelli in alto (Roblox: «1 · A cosa serve», «2 · La funzione»…): servono a saltare, non sono la strada */
+  function escluso(b){ return !!(b.closest('.nav-unica')||b.closest('.livelli')||b.classList.contains('pallino')||b.classList.contains('nav-dentro')||b.id==='ricomincia'||b.classList.contains('btn-aiuto')||b.classList.contains('secondario')||/aiuto|ricomincia|indietro/i.test(b.textContent||'')); }
+  /* risposte che non sono bottoni (zone del disegno di Studio o di Unity da cliccare): qualunque cosa visibile con la manina del clic */
+  function zoneDaCliccare(){
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT), e;
+    while((e=w.nextNode())){
+      if(e.closest('button,.nav-unica,a,label,summary'))continue;
+      if(getComputedStyle(e).cursor==='pointer'&&visibile(e)){ var r=e.getBoundingClientRect(); if(r.width>4&&r.height>4)return true; }
+    }
+    return false;
+  }
+  function trova(){
+    var acc=[].filter.call(document.querySelectorAll('button'),function(b){ return !b.disabled&&!b.classList.contains('aspetta-scrittura')&&!escluso(b)&&visibile(b); });
+    if(acc.length!==1)return null;
+    /* l'ultima risposta rimasta accesa dopo gli errori resta una risposta: le risposte non pulsano mai (regola del bottone obbligato, utente 24/11/2026) */
+    var r=acc[0], pa=r.parentElement;
+    /* «stesso tipo» = stesse classi, tolte quelle di stato: un Avanti accanto alle risposte sbagliate resta un Avanti */
+    var tipo=function(x){ return [].filter.call(x.classList,function(c){ return !/^(errata|giusta|cliccata|bottone-unico|unico-forte|acceso|spenta|pulsa|invita)$/.test(c); }).sort().join(' '); };
+    if(r.closest('.scelte,#scelte,.tipi,.opzioni,.risposte')||(pa&&[].some.call(pa.children,function(x){ return x!==r&&x.tagName==='BUTTON'&&x.classList.contains('errata')&&tipo(x)===tipo(r); })))return null;
+    /* una casella da scrivere, un menu o un pezzo da trascinare è una risposta da dare: niente bottone unico */
+    var altre=[].some.call(document.querySelectorAll('input:not([type=hidden]),select,textarea,[draggable=true],[contenteditable=true]'),function(e){ return !e.disabled&&visibile(e)&&!e.closest('.nav-unica'); });
+    return (altre||zoneDaCliccare())?null:acc[0];
+  }
+  /* PRIMA SI SCRIVE, POI SI CONTROLLA: «Controlla» resta spento (grigio, fermo) finché nel suo riquadro c'è una casella da scrivere ancora vuota;
+     si accende solo dopo che il ragazzo ha scritto (utente 29/11/2026, 5B: "devono brillare solamente i passi obbligati, ma qua non c'è un passo obbligato,
+     perché bisogna prima scrivere" · "Deve cominciare a illuminarsi solamente dopo che ha scritto il testo"). Roblox e Unity, tutti gli esercizi. */
+  function casellaVuota(b){
+    for(var c=b.parentElement;c&&c!==document.documentElement;c=c.parentElement){
+      var ii=[].filter.call(c.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]),textarea'),function(e){ return !e.disabled&&!e.readOnly&&visibile(e)&&!e.closest('.nav-unica'); });
+      if(ii.length)return ii.some(function(e){ return !e.value.trim(); });
+      if(c.classList&&(c.classList.contains('giro')||c.classList.contains('domanda-box')))return false;
+    }
+    return false;
+  }
+  function giroScrittura(){
+    [].forEach.call(document.querySelectorAll('button'),function(b){
+      var aspetta=!b.disabled&&!escluso(b)&&/^\s*(controlla|verifica)\b/i.test(b.textContent||'')&&casellaVuota(b);
+      b.classList.toggle('aspetta-scrittura',aspetta);
+      if(aspetta)b.setAttribute('aria-disabled','true'); else if(b.getAttribute('aria-disabled')==='true')b.removeAttribute('aria-disabled');
+    });
+  }
+  function giro(){
+    var b=trova();
+    if(unico&&unico!==b){ unico.classList.remove('bottone-unico','unico-forte'); }
+    if(b!==unico||(b&&b.textContent!==testo)){ unico=b; testo=b?b.textContent:''; dal=Date.now(); }
+    if(!b)return;
+    b.classList.add('bottone-unico');
+    /* il bottone si ingrandisce pulsando: vicino al bordo dello schermo cresce verso l'interno, così non esce dalla pagina */
+    var rb=b.getBoundingClientRect(); b.style.transformOrigin = rb.left<30 ? 'left center' : (innerWidth-rb.right<30 ? 'right center' : '');
+    b.classList.toggle('unico-forte', Date.now()-dal>=FORTE_MS);
+  }
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('button')){ dal=Date.now(); dalR=Date.now(); spegniRisposte(); if(unico)unico.classList.remove('unico-forte'); } },true);
+  document.addEventListener('input',giroScrittura,true);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ dal=Date.now(); dalR=Date.now(); spegniRisposte(); if(unico)unico.classList.remove('unico-forte'); } });
+  setInterval(function(){ giroScrittura(); giro(); giroRisposte(); },250); giroScrittura(); giro();
+})();
+</script><!-- /navigazione-unica -->
+</body></html>
+
+</body></html>

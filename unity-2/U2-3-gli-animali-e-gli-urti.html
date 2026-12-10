@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<script id="indietro-unico">
+/* INDIETRO PASSO PER PASSO - non modificare dentro le pagine: si cambia solo qui e si rimette con python tools/stile-unico-esercizi.py.
+   Utente 30/11/2026: "Il tasto indietro non funziona, non rispetta tutti i passaggi fatti, fa dei salti aleatori. Questo va risolto in tutti
+   gli esercizi di Unity e di Roblox."
+   Perché saltava: «◀ Indietro» tornava al LIVELLO prima (Roblox: vai(attuale-1)) o alla schermata prima della lista (Unity: passo-1), mai al
+   passo dell'animazione o alla domanda vista subito prima; dopo un salto con i pallini in alto finiva in un livello che il ragazzo non aveva visto.
+   Come funziona adesso: ogni clic (e ogni Invio in una casella, ogni trascinamento) del ragazzo si segna in ordine. Indietro toglie l'ultimo
+   passo che ha cambiato lo schermo, ricarica la pagina e rifà da solo, velocissimo e coperto, tutti i passi di prima, con le stesse
+   risposte mescolate (stesso seme) e le stesse caselle scritte: il ragazzo si ritrova esattamente sulla schermata vista prima.
+   Questo script sta in cima alla pagina (prima degli script dell'esercizio): mette il seme delle risposte mescolate e l'orologio che
+   durante la ripetizione fa passare subito le attese brevi (animazioni, 3 secondi dopo un errore); le attese oltre 12 secondi (bagliore dopo 15-20 s) restano vere. */
+(function(){
+  var KEY='ec-indietro:'+location.pathname, PRE='ec-indietro:', stato=null;
+  try{ var s=sessionStorage.getItem(KEY); if(s){ stato=JSON.parse(s); sessionStorage.removeItem(KEY); } }catch(e){}
+  try{ if(String(window.name).indexOf(PRE)===0){ var o=JSON.parse(window.name.slice(PRE.length)); if(!stato&&o&&o.k===KEY)stato=o; window.name=''; } }catch(e){}
+  /* risposte mescolate: stesso seme quando si rifanno i passi */
+  var seme=stato&&stato.seme?stato.seme:(Math.floor(Math.random()*2147483646)+1), a=seme>>>0;
+  Math.random=function(){ a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  /* orologio: normale, tranne durante la ripetizione */
+  var W=window, nS=W.setTimeout, nC=W.clearTimeout, nR=W.requestAnimationFrame, nCR=W.cancelAnimationFrame;
+  var nP=performance.now.bind(performance), nD=Date.now.bind(Date), off=0, rifo=!!(stato&&stato.passi&&stato.passi.length);
+  var coda=[], idv=1e9, seq=0, girati={}, LUNGO=12000;   /* attese fino a 12 s (animazioni lente, 6,4 s nella 7A) si fanno passare subito; il bagliore dopo 15-20 s resta vero */
+  var ora=function(){ return nP()+off; };
+  performance.now=ora; Date.now=function(){ return nD()+off; };
+  W.setTimeout=function(f,d){ d=+d||0; if(!rifo||d>LUNGO)return nS.apply(W,arguments);
+    var id=++idv; coda.push({id:id,t:ora()+d,s:++seq,f:f,a:[].slice.call(arguments,2)}); return id; };
+  W.clearTimeout=function(id){ if(id>=1e9){ if(girati[id]!==undefined){ nC(girati[id]); nCR(girati[id]); } coda=coda.filter(function(x){ return x.id!==id; }); } else nC(id); };
+  W.requestAnimationFrame=function(f){ if(!rifo)return nR(function(){ f(ora()); });
+    var id=++idv; coda.push({id:id,t:ora()+16,s:++seq,f:f,raf:1}); return id; };
+  W.cancelAnimationFrame=function(id){ if(id>=1e9)W.clearTimeout(id); else nCR(id); };
+  function corri(fino){
+    if(!coda.length)return false;
+    var m=0; for(var i=1;i<coda.length;i++){ if(coda[i].t<coda[m].t||(coda[i].t===coda[m].t&&coda[i].s<coda[m].s))m=i; }
+    if(fino!==undefined&&coda[m].t>fino)return false;
+    var x=coda.splice(m,1)[0], n=ora(); if(x.t>n)off+=x.t-n;
+    try{ if(x.raf)x.f(ora()); else if(typeof x.f==='function')x.f.apply(W,x.a); else (0,eval)(String(x.f)); }catch(e){ console.error(e); }
+    return true;
+  }
+  var mc=new MessageChannel(), dopo=null; mc.port1.onmessage=function(){ var f=dopo; dopo=null; if(f)f(); };
+  function poi(f){ dopo=f; mc.port2.postMessage(0); }
+  /* velo durante la ripetizione: sta su <html>, non tocca i figli di <body> */
+  var st=document.createElement('style'); st.textContent='html.ec-rifa::after{content:"";position:fixed;inset:0;z-index:2147483647;background:var(--ec-velo,Canvas);cursor:progress}';
+  (document.head||document.documentElement).appendChild(st);
+  if(rifo){ document.documentElement.classList.add('ec-rifa'); try{ document.documentElement.style.setProperty('--ec-velo',stato.velo||'Canvas'); }catch(e){} }
+
+  /* i passi del ragazzo */
+  var registro=[], ultimoT=null, ultimo=null, avvisa=function(){ if(api.cambia)try{ api.cambia(); }catch(e){} };
+  function percorso(el){ var p=[]; while(el&&el!==document.body&&el.parentElement){ p.unshift([].indexOf.call(el.parentElement.children,el)); el=el.parentElement; } return el===document.body?p:null; }
+  function daPercorso(p){ var e=document.body; for(var i=0;e&&i<p.length;i++)e=e.children[p[i]]; return e||null; }
+  function testo(e){ return (e.textContent||'').replace(/\s+/g,' ').trim().slice(0,80); }
+  function nostro(e){ return !e.closest||!!e.closest('.nav-unica,.nav-dentro,#ricomincia'); }
+  function valori(){ var v=[]; [].forEach.call(document.querySelectorAll('input,textarea,select'),function(e){ if(nostro(e)||e.type==='hidden')return; var p=percorso(e); if(p)v.push([p,(e.type==='checkbox'||e.type==='radio')?(e.checked?'✓':''):e.value,e.type==='checkbox'||e.type==='radio'?1:0]); }); return v; }
+  function cliccabile(e){ for(var x=e;x&&x!==document.body;x=x.parentElement){ if(/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY)$/.test(x.tagName)||x.onclick||x.hasAttribute('onclick')||x.getAttribute('role')==='button'||x.hasAttribute('tabindex'))return true; }
+    try{ return getComputedStyle(e).cursor==='pointer'; }catch(_){ return false; } }
+  function segna(k,el,extra){ if(rifo)return; var p=percorso(el); if(!p)return; var t=ora();
+    var r={k:k,p:p,tag:el.tagName,x:testo(el),g:Math.round(ultimoT===null?t-inizio:t-ultimoT),v:valori(),y:Math.round(W.scrollY||0),m:0};
+    if(extra)for(var q in extra)r[q]=extra[q];
+    ultimoT=t; registro.push(r); ultimo={r:r,at:nD()}; avvisa(); }
+  var inizio=ora(), salta=0, giu=null;
+  W.addEventListener('click',function(e){ if(!e.isTrusted||nostro(e.target)||e.target===document.body||e.target===document.documentElement)return;
+    if(nD()<salta)return; if(cliccabile(e.target))segna('c',e.target); },true);
+  W.addEventListener('keydown',function(e){ if(!e.isTrusted||nostro(e.target))return; var t=e.target, tasto=e.key;
+    if(tasto!=='Enter'&&tasto!==' ')return; if(/^(BUTTON|A|SUMMARY)$/.test(t.tagName))return;   /* sui bottoni Invio diventa un clic, già segnato */
+    if(tasto===' '&&/^(INPUT|TEXTAREA)$/.test(t.tagName))return; segna('k',t,{key:tasto}); },true);
+  /* scrivere in una casella che si controlla da sola mentre si scrive (2A: «Cambia Transparency in 0»): la scritta è un passo; le lettere di fila nella stessa casella sono un passo solo */
+  W.addEventListener('input',function(e){ var t=e.target; if(!e.isTrusted||rifo||nostro(t)||!('value' in t)||t.type==='checkbox'||t.type==='radio')return;
+    var p=percorso(t), u=registro[registro.length-1]; if(!p)return;
+    if(u&&u.k==='i'&&ultimo&&ultimo.r===u&&u.p.join()===p.join()){ u.val=t.value; ultimo.at=nD(); return; }
+    segna('i',t,{val:t.value}); },true);
+  /* trascinare: conta come un clic sul posto dove si lascia */
+  W.addEventListener('pointerdown',function(e){ giu=e.isTrusted&&!nostro(e.target)?{x:e.clientX,y:e.clientY,el:e.target}:null; },true);
+  W.addEventListener('pointerup',function(e){ var g=giu; giu=null; if(!g||Math.hypot(e.clientX-g.x,e.clientY-g.y)<=8)return;
+    var sotto=(document.elementsFromPoint?document.elementsFromPoint(e.clientX,e.clientY):[]).filter(function(x){ return x!==document.body&&x!==document.documentElement&&!g.el.contains(x)&&!(x.classList&&(x.classList.contains('fantasma')))&&getComputedStyle(x).pointerEvents!=='none'; })[0];
+    if(sotto&&!nostro(sotto)){ segna('c',sotto,{drag:1}); salta=nD()+300; } },true);
+  /* un passo conta per Indietro solo se ha cambiato lo schermo (righe, testi, cose che compaiono o si spengono) */
+  new MutationObserver(function(ms){ if(rifo||!ultimo||ultimo.r.m||nD()-ultimo.at>2500)return;
+    for(var i=0;i<ms.length;i++){ var m=ms[i], t=m.target.nodeType===1?m.target:m.target.parentElement;
+      if(t&&t.closest&&t.closest('.nav-unica'))continue;
+      if(m.type==='attributes'&&!/^(hidden|disabled)$/.test(m.attributeName))continue;
+      ultimo.r.m=1; avvisa(); return; } }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','disabled']});
+
+  function salva(o){ var j=JSON.stringify(o); try{ sessionStorage.setItem(KEY,j); }catch(e){} try{ window.name=PRE+j; }catch(e){} }
+  var api={
+    puo:function(){ return !rifo&&registro.some(function(r){ return r.m; }); },
+    passi:function(){ return registro.length; },
+    cambi:function(){ return registro.filter(function(r){ return r.m; }).length; },
+    pronto:function(){ return !rifo; },
+    registro:function(){ return registro.map(function(r){ return [r.k,r.tag,r.x.slice(0,20),r.g,r.m,r.val||r.key||'']; }); },
+    indietro:function(){ if(rifo)return; var r=registro.slice(); while(r.length&&!r[r.length-1].m)r.pop(); if(!r.length)return;
+      var via=r.pop(), velo='Canvas'; try{ velo=getComputedStyle(document.body).backgroundColor||'Canvas'; if(/rgba\(0, 0, 0, 0\)|transparent/.test(velo))velo=getComputedStyle(document.documentElement).backgroundColor; if(/rgba\(0, 0, 0, 0\)|transparent/.test(velo))velo='Canvas'; }catch(e){}
+      salva({k:KEY,seme:seme,passi:r,gFine:via.g,y:via.y,velo:velo});
+      try{ location.reload(); }catch(e){ location.href=location.href; } },
+    cambia:null
+  };
+  W.EC_IND=api;
+
+  /* la ripetizione: un passo alla volta, aspettando che la cosa da cliccare compaia com'era */
+  function rifai(){
+    var lista=stato.passi, i=0;
+    function pronta(r){ var e=daPercorso(r.p); if(!e||e.tagName!==r.tag||testo(e)!==r.x||e.disabled)return null;
+      if(!e.getClientRects().length)return null; var c=getComputedStyle(e); if(c.visibility==='hidden'||c.display==='none'||e.closest('[hidden]'))return null; return e; }
+    function finito(){ var g=Math.min(stato.gFine||0,LUNGO), fino=ora()+g;
+      (function giro(){ if(corri(fino))return poi(giro); if(ora()<fino)off+=fino-ora(); chiudi(); })(); }
+    function chiudi(){ rifo=false;
+      coda.splice(0).sort(function(x,y){ return x.t-y.t||x.s-y.s; }).forEach(function(x){ var d=Math.max(0,x.t-ora());
+        girati[x.id]=x.raf?nR(function(){ x.f(ora()); }):nS.apply(W,[x.f,d].concat(x.a||[])); });
+      document.documentElement.classList.remove('ec-rifa'); W.scrollTo(0,stato.y||0); avvisa(); }
+    function passo(){
+      if(i>=lista.length)return finito();
+      var r=lista[i], fino=ora()+Math.min(r.g||0,LUNGO), t0=nD();
+      (function avanza(){ if(corri(fino))return poi(avanza); if(ora()<fino)off+=fino-ora(); aspetta(); })();
+      function aspetta(){ var e=pronta(r);
+        if(e)return fai(e);
+        if(nD()-t0>6000){ console.warn('Indietro: passo '+(i+1)+' non ritrovato, mi fermo qui'); return chiudi(); }
+        if(corri())return poi(aspetta);
+        nS(aspetta,40); }
+      function fai(e){
+        if(r.k==='i'){ e.value=r.val; e.dispatchEvent(new Event('input',{bubbles:true})); registro.push(r); ultimoT=ora(); i++; return poi(passo); }
+        r.v.forEach(function(v){ var x=daPercorso(v[0]); if(!x||!('value' in x))return;
+          if(v[2]){ var c=v[1]==='✓'; if(x.checked!==c){ x.checked=c; x.dispatchEvent(new Event('change',{bubbles:true})); } }
+          else if(x.value!==v[1]){ x.value=v[1]; x.dispatchEvent(new Event('input',{bubbles:true})); x.dispatchEvent(new Event('change',{bubbles:true})); } });
+        if(r.k==='k')e.dispatchEvent(new KeyboardEvent('keydown',{key:r.key,bubbles:true,cancelable:true}));
+        else e.click();
+        registro.push(r); ultimoT=ora(); i++; poi(passo); }
+    }
+    passo();
+  }
+  if(rifo){ var via=function(){ nS(rifai,30); }; if(document.readyState==='complete')via(); else W.addEventListener('load',via); }
+})();
+</script><!-- /indietro-unico -->
+<title>Palestra di Unity 2 · parte 3 · Gli animali e gli urti</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Esercizio online Unity «Palestra di Unity 2 · parte 3 · Gli animali e gli urti» (T109), dal foglio approvato Roblox/blocchi/test-su-foglio/test-U6-3-materiali.md (ok utente 4/12/2026); motore: U5-5-riempi-la-casella.html. Valori misurati in Unity 6.3. */
+:root{--giallo:#FFC300;--crema:#F4F5E4;--scuro:#2C2C2C;--verde:#6E7C6D;--chiaro:#F7F7F7;--ok:#2E8B57;--no:#C0392B;--bordo:#B9BDB0;--mono:Consolas,"Courier New",monospace;--font:"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{background:#fff}
+body{margin:0;color:var(--scuro);font-family:var(--font);padding:16px}
+.pag{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:22px;margin:0;border-bottom:3px solid var(--giallo);padding-bottom:4px}
+#conta{font-size:13px;color:var(--verde);white-space:nowrap}
+#ricomincia{font-size:14px;padding:4px 10px;border:1px solid var(--verde);border-radius:6px;background:transparent;color:inherit;cursor:pointer;margin-left:8px}
+#sez{font-size:26px;font-weight:800;color:var(--scuro);border-left:6px solid var(--giallo);padding-left:10px}
+#sez:empty{display:none}
+#intro:empty,#domanda:empty,#scelte:empty,#desc:empty,#note:empty{display:none}
+/* prima la descrizione, poi le note (utente 27/11/2026, U5: "il riquadro giallo… sono note, non possono stare in alto. Dovresti mettere la descrizione in alto"; proposta A) */
+#desc{font-size:19px;font-weight:700;line-height:1.45;margin:4px 0 12px}
+#desc div{margin:3px 0}
+/* 3 righe e uno spazio, sempre (utente 27/11/2026: "Dopo 3 righe devi fare sempre uno spazio") */
+#desc div:nth-child(3n+4),#note li:nth-child(3n+4){margin-top:16px}
+#note{margin-top:22px;opacity:.95}
+#note .note-tit{font-weight:800;font-size:15px;margin-bottom:2px}
+#note .teoria{font-size:15px!important}
+#note .teoria li{font-size:15px!important}
+.teoria{background:#FFF8DC;border-left:5px solid var(--giallo);padding:10px 14px;font-size:19px;line-height:1.45;border-radius:0 6px 6px 0}
+.teoria ul{margin:0 0 0 20px;padding:0}
+.teoria li+li{margin-top:4px}
+#domanda{font-size:22px;font-weight:700;line-height:1.35}
+#domanda p{margin:0}
+#domanda p+p{margin-top:8px}
+#scelte{display:flex;gap:10px;flex-direction:column;align-items:flex-start}
+#scelte button{font-size:18px;padding:8px 16px;border:2px solid var(--scuro);border-radius:8px;background:var(--chiaro);color:var(--scuro);cursor:pointer;text-align:left}
+#scelte button.giusta,.r.giusta,.voce.giusta{background:#c8f0d4!important;border-color:var(--ok)!important}
+#scelte button.bloccata:disabled,button.r.bloccata:disabled{background:#E6E6E6!important;border:2px solid #BDBDBD!important;color:#6b6b6b!important;opacity:1!important;cursor:default}
+#scelte button.sbagliata,.r.sbagliata,.voce.sbagliata{background:#fbd5d0!important;border-color:var(--no)!important}
+#scelte button.sbagliata.cliccata{border-color:var(--no)!important;box-shadow:none!important}
+#scelte button.giusta.cliccata{border-color:var(--ok)!important;box-shadow:none!important}
+.pannello .voce.invita:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+.pannello button.voce.invita:not(:disabled){animation:invita-voce 1.2s ease-in-out infinite!important;transform:none!important}
+@keyframes invita-voce{50%{box-shadow:inset 0 0 0 3px #E08A00}}  /* mai rosso: il rosso si legge come «sbagliato» (controllore delle figure 28/11/2026) */
+button:focus-visible{outline:3px solid var(--giallo);outline-offset:2px}
+#esito{font-size:19px;min-height:28px;line-height:1.4;white-space:pre-line}
+#esito.ok{color:var(--ok)} #esito.no{color:var(--no)}
+.giusto-box{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0}
+.giusto-cerchio{width:76px;height:76px;border-radius:50%;background:#2E8B57;color:#fff;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:700}
+.giusto-t{font-size:26px;font-weight:800;color:#2E8B57}
+.giusto-p{font-size:19px;color:#2E8B57;text-align:center}
+.riga-btn{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font-size:18px;padding:9px 18px;border:2px solid transparent;border-radius:8px;font-weight:700;cursor:pointer}
+.btn-avanti,.primo{background:var(--giallo);color:var(--scuro)}
+.btn-aiuto{background:var(--chiaro);color:var(--scuro);border:2px solid var(--bordo)}
+.btn:disabled{cursor:default}
+/* scena disegnata + Inspector */
+.lavoro{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.lavoro .sc{flex:1 1 400px;min-width:0}
+.lavoro .lato{flex:0 1 270px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.barra{display:flex;justify-content:center;background:#D6D6D6;border:1px solid #9a9a9a;border-bottom:0;border-radius:6px 6px 0 0;padding:4px}
+.play{font:700 16px var(--font);padding:3px 16px;border:1px solid #8a8a8a;border-radius:4px;background:#EDEDED;color:#2C2C2C}
+.play.acceso{background:#3B7DDD;color:#fff;border-color:#2b5fae}
+button.play{cursor:pointer}
+button.play:disabled{cursor:default;visibility:hidden}   /* o si clicca o non c'è (utente 30/11/2026): spento non si vede */
+button.play.acceso:disabled{color:#fff}
+button.play.pulsa:not(:disabled){background:#FFC300;border:2px solid #2C2C2C;color:#2C2C2C;font-size:18px;padding:5px 22px;animation:invita 1s ease-in-out infinite}
+/* la didascalia sta sopra la freccia rossa: la freccia passa dietro le parole e non le copre (controllore delle figure, 27/11/2026) */
+#didasc{position:relative;z-index:52;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+#didasc .codice{text-shadow:none}
+.pannello i,.ispettore .tit i,.np,#intro i,#desc i,#note i,#domanda i,#didasc i,#esito i,#scelte i{font-style:italic;color:#1F5FB0}
+svg.scena{display:block;width:100%;height:auto;border:1px solid #9a9a9a;border-radius:0 0 6px 6px;background:#EAF4FF}
+.didasc{font-size:19px;font-weight:700;min-height:28px;line-height:1.35}
+.ispettore{border:1px solid #9a9a9a;border-radius:6px;background:#C8C8C8;font-size:17px;color:#2C2C2C;overflow:hidden}
+.ispettore .tit{background:#A9A9A9;padding:4px 10px;font-weight:700;font-size:15px}
+.ispettore .h{background:#BDBDBD;padding:5px 10px;font-weight:700;border-top:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a}
+.ispettore .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 10px;width:100%;border:2px solid transparent;background:transparent;font:inherit;color:inherit;text-align:left}
+button.r{cursor:pointer;border:2px dashed #8a8a8a;margin:3px 0;border-radius:4px;background:#D9D9D9}
+.ispettore .r.evid{background:#FFF3B0}
+.ispettore .v{white-space:nowrap;background:#E9E9E9;border:1px solid #8a8a8a;border-radius:3px;min-width:64px;padding:0 6px;font-family:var(--mono);text-align:right}
+.ispettore .r.evid .v{border:2px solid var(--giallo);font-weight:700}
+.casella{width:18px;height:18px;border:2px solid #555;border-radius:3px;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;line-height:1}
+.casella.on::after{content:"✓"}
+.pannello{border:1px solid #9a9a9a;border-radius:6px;background:#E2E2E2;font-size:17px;overflow:hidden}
+.pannello .tit{background:#A9A9A9;padding:4px 10px;font-weight:700;font-size:15px}
+.voce{display:block;width:100%;text-align:left;font:inherit;color:#2C2C2C;padding:5px 10px;border:2px solid transparent;background:transparent}
+button.voce{cursor:pointer;border:2px dashed #8a8a8a;margin:2px 0;border-radius:4px;background:#EDEDED}
+.voce.evid{background:#FFF3B0}
+.voce.blu{color:#1F5FB0;font-weight:600}
+.cubetto{display:inline-block;width:13px;height:13px;background:#3B7DDD;border:1px solid #1F5FB0;margin-right:6px;vertical-align:-1px}
+.codice{background:#1E1E1E;color:#D4D4D4;border-radius:8px;padding:12px 16px;overflow:hidden}
+.codice .l{font-family:var(--mono);font-size:26px;white-space:pre;line-height:1.5}
+.ty{color:#4EC9B0}.num{color:#B5CEA8}.kw{color:#569CD6}
+.finale{text-align:center;padding:20px 0}
+.finale .grande{font-size:48px;font-weight:700;color:var(--ok)}
+/* l'area dove si clicca la risposta (Inspector, Hierarchy, Project) si illumina finché il ragazzo non clicca (utente 26/11/2026, U5: "devi far illuminare tutta quanta l'area dell'inspector, così lui capisce quale riga deve cliccare") */
+.pezzo-on{background:#FFC300;color:#2C2C2C!important;border-radius:3px;padding:0 3px}
+.pezzo-on span{color:#2C2C2C!important}
+.cerchia{outline:4px solid #C62828;outline-offset:-3px}
+.area-invita{animation:area-invita 1.2s ease-in-out infinite;border-color:#FFC300!important;box-shadow:0 0 0 4px #FFC300}
+@keyframes area-invita{0%,100%{box-shadow:0 0 0 4px #FFC300}50%{box-shadow:0 0 0 7px rgba(255,195,0,.95),0 0 20px 10px rgba(255,170,0,.8)}}
+@media (prefers-reduced-motion:reduce){.area-invita{animation:none;box-shadow:0 0 0 4px rgba(255,195,0,.8)}}
+/* freccia che lampeggia sul valore che cambia (utente 26/11/2026, U5: "Tu devi indicare con una freccia che lampeggia il numero di mass… quando cambia in 500 devi far notare che… cambia in 500 e poi parte la roccia, tutto quanto lampeggiante") */
+.freccia-lamp{color:#C62828;font-weight:900;font-size:28px;line-height:1;margin-left:auto;margin-right:4px;animation:lampeggia .7s steps(1) infinite}
+.ispettore .v.lampeggia{animation:lampeggia-v .7s steps(1) infinite}
+/* casella: lampeggia solo il bordo, dentro resta com'è (spenta = bianca). Utente 27/11/2026: "Ti rendi conto che Istrigger è spento?" */
+.casella.lampeggia{animation:lampeggia-c .7s steps(1) infinite}
+@keyframes lampeggia-c{50%{box-shadow:0 0 0 4px #FFC300;border-color:#C62828}}
+@keyframes lampeggia{50%{opacity:.15}}
+@keyframes lampeggia-v{50%{background:#FFC300}}
+@media (prefers-reduced-motion:reduce){.freccia-lamp,.ispettore .v.lampeggia,.casella.lampeggia{animation:none}}
+@media (max-width:600px){.lavoro .lato{flex:1 1 100%}.didasc{font-size:17px}.teoria{font-size:17px}}
+/* stile della Palestra 2, prima dello stile unico */
+
+/* Palestra di Unity 2: pezzi nuovi (Hierarchy, Project, Inspector con caselle oggetto, trascinamento, ordine dei passi) */
+.uni{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 16px;align-items:start}  /* 16 px tra le colonne: le frecce a L passano nel mezzo, lontane dai bordi (revisore 29/11/2026) */
+.c-hier{grid-column:1;grid-row:1}.c-sc{grid-column:2;grid-row:1;min-width:0}.c-proj{grid-column:1;grid-row:2}.c-ins{grid-column:2;grid-row:2;min-width:0}
+@media (max-width:600px){.uni{grid-template-columns:minmax(0,1fr)}.c-sc{grid-row:1;grid-column:1}.c-hier{grid-row:2;grid-column:1}.c-proj{grid-row:3;grid-column:1}.c-ins{grid-row:4;grid-column:1}}
+.ins-vuoto{min-height:70px;background:#C8C8C8}
+.voce{display:flex;align-items:center;gap:0}
+.voce.sel{background:#CADCF7!important}
+.voce.sopra,button.voce.sopra{background:#3B7DDD!important;color:#fff!important;border:2px solid #1F5FB0!important}
+.voce.sopra i{color:#fff!important}
+.voce.rientro{padding-left:34px}
+.caret{font-size:13px;margin-right:4px;color:#555}
+.voce.lamp-rosso{border:2px solid #C0392B!important;animation:lamp-rosso .7s steps(1) infinite}
+@keyframes lamp-rosso{50%{background:#F5A69C}}
+.voce.vuoto,button.voce.vuoto{min-height:64px;background:transparent!important;border:2px dashed transparent!important}
+button.voce.vuoto.sopra{background:#CFE2FF!important;border-color:#3B7DDD!important}
+.ic-script{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:6px;background:#5B7FA6;color:#fff;font:700 11px var(--font);border-radius:2px}
+.ic-mat{display:inline-block;width:15px;height:15px;margin-right:6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#E8553B 45%,#8E2A1A);vertical-align:-2px}
+.ispettore .h.r{background:#BDBDBD;justify-content:flex-start;font-weight:700;border:0;border-top:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a;border-radius:0}
+.ispettore button.r.hr{background:#BDBDBD;justify-content:flex-start;font-weight:700;margin:2px 0}
+.ispettore .h.r .casella,.ispettore .hr .casella{margin-right:6px}
+.ispettore .v.obj{font-family:var(--font);font-size:15px;text-align:left;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-width:150px;background:#F2F2F2}
+.ispettore .v.obj::after{content:"◎";color:#555;margin-left:auto}
+.comp.cornice-gialla{outline:4px solid #FFC300;outline-offset:-4px}
+.comp.cornice-verde{outline:4px solid #2E8B57;outline-offset:-4px}
+.posto-vuoto{margin:6px 10px 10px;height:40px;border:2px dashed #C0392B;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#C0392B;font-size:28px;font-weight:900}
+.console{border:1px solid #9a9a9a;border-radius:6px;background:#F0F0F0;margin-top:6px;overflow:hidden}
+.console .tit{background:#A9A9A9;padding:3px 10px;font-weight:700;font-size:15px}
+.console .err{color:#C0392B;padding:5px 10px;font-family:var(--mono);font-size:13px;line-height:1.35}
+.menu-strip{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#EDEDED;border:1px solid #9a9a9a;border-bottom:0;padding:4px 8px;font-size:15px}
+.menu-strip span{padding:2px 8px;border-radius:3px;background:#fff;border:1px solid #bbb}
+.menu-strip span.on{background:#3B7DDD;color:#fff;border-color:#1F5FB0}
+.due-isp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+@media (max-width:600px){.due-isp{grid-template-columns:1fr}}
+.fantasma{position:fixed;z-index:70;pointer-events:none;background:#FFC300;border:2px solid #2C2C2C;border-radius:6px;padding:4px 10px;font:700 16px var(--font);color:#2C2C2C;transform:translate(-50%,-130%);box-shadow:0 4px 10px rgba(0,0,0,.25);white-space:nowrap;display:flex;align-items:center}
+.fantasma i{color:#1F5FB0}
+.preso{outline:3px solid #3B7DDD!important;outline-offset:1px}
+.chip-volo{position:absolute;z-index:62;pointer-events:none;background:#FFC300;color:#2C2C2C;font:700 15px var(--font);padding:1px 7px;border:2px solid #2C2C2C;border-radius:5px;transform:translate(8px,-50%);white-space:nowrap}  /* a destra della freccia: non copre le righe né «Project · Assets» (revisore 29/11/2026) */
+.chip-volo i{color:#1F5FB0}
+#domanda p:nth-child(3n+4){margin-top:18px}
+#ordine i{font-style:italic;color:#1F5FB0}
+/* Unity più vero (revisore 29/11/2026): nel disegno i nomi in nero normale (il blu in Unity vuol dire Prefab), icona dell'oggetto grigia */
+.pannello i,.ispettore i{font-style:normal!important;color:#2C2C2C!important}
+.voce.sopra i{color:#fff!important}
+.pannello .cubetto,.ispettore .cubetto{background:#EDEDED!important;border:1.5px solid #555!important}
+.ic-script{width:13px!important;height:16px!important;background:linear-gradient(225deg,#B5B5B5 0 4px,#fff 4px)!important;border:1.5px solid #4A4A4A;border-radius:1px!important;color:#2E6B2E!important;font:800 10px var(--font)!important}
+.voce.scena-r{font-weight:600}
+.ic-unity{display:inline-block;width:11px;height:11px;margin:0 7px 0 2px;border:2px solid #333;transform:rotate(45deg)}
+.voce.r1{padding-left:28px}.voce.rientro{padding-left:50px}
+.ispettore{background:#D6D6D6}
+.ispettore .r>span:first-child{color:#111;font-weight:500}
+.ispettore .ogg{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#CBCBCB;border:0;border-bottom:1px solid #9a9a9a;justify-content:flex-start}
+.ispettore .ogg .v.nomev{flex:1;text-align:left;font-family:var(--font);background:#F4F4F4;min-width:0}
+.ispettore .v.vec{display:inline-flex;align-items:center;gap:3px;background:transparent;border:0;padding:0;min-width:0}
+.vec .ax{font:600 13px var(--font);color:#333;margin-left:5px}
+.vec .num{color:#2C2C2C;background:#F4F4F4;border:1px solid #8a8a8a;border-radius:3px;min-width:44px;padding:0 5px;font-family:var(--mono);text-align:right}
+.ispettore .v.vec.lampeggia{animation:none}.ispettore .v.vec.lampeggia .num{animation:lampeggia-v .7s steps(1) infinite}
+.ispettore .r.evid .v.vec{border:0}.ispettore .r.evid .v.vec .num{border:2px solid var(--giallo);font-weight:700}
+.ispettore .v.obj.lamp-none{animation:lamp-none .7s steps(1) infinite}
+@keyframes lamp-none{50%{border-color:#C62828;box-shadow:0 0 0 3px #C62828}}
+.console .err{font-size:16px!important;font-weight:600;overflow-wrap:anywhere;background:#fff}
+.pannello button.voce.invita:not(:disabled){background:#fff!important;border:3px solid #FFC300!important;color:#2C2C2C!important}
+.voce.evid-b{outline:3px solid #FFC300;outline-offset:-3px}
+#scelte button.bloccata:disabled{background:#F4F4F4!important;border:2px dashed #7A7A7A!important;color:#2C2C2C!important}
+.nota{position:absolute;z-index:61;max-width:230px;background:#fff;border:3px solid #1F5FB0;border-radius:8px;padding:6px 10px;font:700 17px var(--font);line-height:1.3;color:#2C2C2C;box-shadow:0 3px 8px rgba(0,0,0,.2)}
+.nota i{font-style:italic;color:#1F5FB0}
+.nota.accanto{border-color:#1F5FB0}
+.voce.lamp-giallo{border:2px solid #E0A800!important;animation:lamp-giallo .7s steps(1) infinite}
+@keyframes lamp-giallo{50%{background:#FFE58A}}
+.voce.qui{outline:3px dashed #1F5FB0!important;outline-offset:-4px;background:#E6F0FF!important}   /* blu: il rosso è per gli errori */
+path.freccia-luce{stroke-width:7;stroke:#CC1BA8;filter:drop-shadow(0 0 5px #FFC300) drop-shadow(0 0 9px #FFC300) drop-shadow(0 0 12px #FFE066);animation:luce-freccia 1s ease-in-out infinite}
+@keyframes luce-freccia{50%{filter:drop-shadow(0 0 1px #FFC300)}}
+.titolo-caso{font:800 24px var(--font);color:#2C2C2C;margin:4px 0 10px;padding:6px 12px;background:#FFF3C4;border-left:6px solid #FFC300;border-radius:4px;display:flex;align-items:center;gap:14px}
+/* il cambio di caso si vede: titolo illuminato + freccia fucsia (sopra il giallo, scegli-colore.py) che lo indica, finché non si preme Avanti (utente 1/12/2026, Palestra di Unity 2: "Illuminalo, mettici una freccia, perché non si capisce che è cambiato qualcosa sulla pagina") */
+.titolo-caso.luce{animation:titolo-luce 1.2s ease-in-out infinite}
+@keyframes titolo-luce{0%,100%{box-shadow:0 0 0 3px #FFC300}50%{box-shadow:0 0 0 7px #FFC300,0 0 22px 8px rgba(255,170,0,.85)}}
+.freccia-titolo{flex:none;animation:freccia-titolo .9s ease-in-out infinite}
+@keyframes freccia-titolo{50%{transform:translateX(-10px)}}
+@media (prefers-reduced-motion:reduce){.titolo-caso.luce,.freccia-titolo{animation:none}}
+@media (prefers-reduced-motion:reduce){path.freccia-luce{animation:none}}
+#didasc{margin-top:14px;position:relative;z-index:65}  /* la scritta sta sopra la freccia */
+@media (max-width:600px){.nota{font-size:15px;max-width:200px}}
+#tasti .btn-perche{background:#fff!important;border:2px solid #2C2C2C!important;color:#2C2C2C!important;animation:none!important;box-shadow:none!important}  /* facoltativo: bianco, diverso da «Avanti ▶» */
+#tasti .btn-perche i{color:#1F5FB0}
+/* ordine dei passi (domanda 12) */
+.ordine{display:flex;flex-direction:column;gap:6px}
+.slot{display:flex;gap:10px;align-items:center;min-height:50px;border:2px dashed #8a8a8a;border-radius:8px;padding:4px 10px;background:#F7F7F7}
+.slot .n{font-weight:800;font-size:20px;min-width:28px}
+.slot.sopra{border-color:#3B7DDD;background:#CFE2FF}
+.slot.giusta{border:2px solid var(--ok);background:#c8f0d4}
+.slot.sbagliata{border:2px solid var(--no);background:#fbd5d0}
+.pezzo{font-size:18px;padding:6px 12px;border:2px solid var(--scuro);border-radius:8px;background:#fff;color:var(--scuro);cursor:pointer;text-align:left;flex:1}
+.pezzo.fermo{cursor:default}
+#scelte button.passo{touch-action:none}
+.nota.freccia-corta{background:transparent;border:0;box-shadow:none;padding:0;color:#C62828;font:900 30px var(--font);line-height:1;animation:lampeggia .7s steps(1) infinite}
+/* pezzi del giro 3 (revisori 29/11/2026) */
+
+
+.solo-tel{display:none}
+@media (max-width:600px){.solo-tel{display:block;color:#1F5FB0;font-weight:700}}
+.nota.in-riga{position:static;display:block;margin:4px 8px 6px;max-width:none;box-shadow:none}
+.due-isp.col{grid-template-columns:1fr;margin-top:8px}
+#menuU{position:relative;height:0}
+.mbar{position:absolute;left:0;top:0;z-index:20;display:flex;background:#E4E4E4;border:1px solid #8a8a8a;font-size:14px;white-space:nowrap}
+.mbar>span{padding:3px 9px}
+.mbar>span.on,.mtendina div.on{background:#3B7DDD;color:#fff}
+.mtendina{position:absolute;z-index:21;background:#F4F4F4;border:1px solid #777;box-shadow:2px 3px 8px rgba(0,0,0,.3);min-width:120px;font-size:14px;white-space:nowrap}
+.mtendina div{padding:3px 12px;display:flex;justify-content:space-between;gap:16px}
+@media (max-width:600px){.mbar,.mtendina{font-size:13px}.mbar>span{padding:3px 6px}}
+/* Palestra di Unity 2 · parte 3 · Gli animali e gli urti: pezzi nuovi (scivolo, Physics Material, casella da scrivere) */
+.ic-mat.fis{background:radial-gradient(circle at 35% 35%,#fff,#6DBE6D 45%,#2E6B2E)}
+.ic-mat.leg{background:radial-gradient(circle at 35% 35%,#fff,#C8935A 45%,#7A5230)}
+.anteprima{display:flex;justify-content:center;padding:8px 0 10px;background:#D6D6D6}
+.palla-legno{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#EBCB9F,#C8935A 50%,#7A5230);border:1px solid #6E4A26}
+.ispettore .v.vin{width:96px;min-width:0;font:inherit;font-family:var(--mono);color:#2C2C2C;background:#fff;border:3px solid #FFC300;border-radius:3px;padding:0 6px;text-align:right;outline:none}
+.ispettore .v.vin:disabled{border-color:#8a8a8a;background:#F4F4F4;color:#2C2C2C;opacity:1}
+.ispettore .v.vin.area-invita{border-color:#FFC300!important}
+.msg-casella{color:#8E1B10;font-weight:700;font-size:15px;padding:2px 10px 4px;min-height:0}
+.msg-casella:empty{display:none}
+/* Palestra di Unity 2 · Il contadino: pezzi nuovi */
+.ic-pref{display:inline-block;width:14px;height:14px;margin-right:6px;background:#3B7DDD;border:1.5px solid #1F5FB0;vertical-align:-2px}
+.ic-cart{display:inline-block;width:16px;height:12px;margin-right:6px;background:#D9B45A;border:1.5px solid #8A6A1E;border-radius:2px;vertical-align:-1px}
+#hier .pannello{font-size:15px}
+.codice .l{display:flex;align-items:center;gap:10px;white-space:pre;line-height:1.5}
+.codice .rn{flex:none;width:30px;height:30px;border-radius:50%;background:#FFC300;color:#2C2C2C;font:800 18px var(--font);display:flex;align-items:center;justify-content:center}
+.codice .rn:empty{visibility:hidden}
+.codice .t{display:inline-block;background:linear-gradient(#FFC300,#FFC300) no-repeat 0 100%/0% 4px}
+.codice .l.evid-c{outline:3px solid #FFC300;outline-offset:2px;border-radius:4px}
+#cod:empty{display:none}#cod{margin-top:10px}
+</style>
+<style id="stile-unico">
+/* STILE UNICO ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
+   python tools/stile-unico-esercizi.py (utente 23/11/2026, 4A: "Tutti gli esercizi devono avere un unico font
+   e un'unica size per le diverse sezioni"). Valori presi dalla 2A, il modello approvato. */
+:root{--su-font:"Segoe UI",Arial,sans-serif;--su-mono:Consolas,"Courier New",monospace}
+body,h1,h2,h3,p,button,.lezione,.pallino,.traccia,.missione,.domanda p,#domanda,.esito,#esito,.conta,#conta,.esploratore,.espl,.ev-nota,.sim-stato{font-family:var(--su-font)!important}
+pre.codice,.codice pre,pre.codice input.casella,.codice input,code.in{font-family:var(--su-mono)!important}
+/* 1 titolo dell'esercizio */
+h1{font-size:22px!important}
+/* 2 riga «Esercizio online · Lezione» e pallini dei livelli */
+.lezione,.pallino{font-size:14px!important}
+/* 3 titolo del livello */
+.livello h2{font-size:20px!important}
+/* 4 traccia: il testo sopra e sotto il codice */
+.traccia,.missione,.righe,.lista,.ev-nota{font-size:19px!important;font-weight:400!important;line-height:1.45!important}
+/* 5 domanda */
+.domanda p,#domanda{font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+/* 5b tutto il testo della domanda (titolo, lista, frase, codice) uguale e sulla stessa riga
+   (utente 23/11/2026, 3A: "qua transparency vuol dire trasparenza, poi metti in minuscolo questa roba qua, poi dopo i pulsanti sono di nuovo giganti") */
+.domanda{display:block!important;font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+.domanda>*+*{margin-top:8px}
+.domanda ul,.domanda li,.domanda .punti{font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+.domanda ul{margin:4px 0 20px;padding-left:28px} /* utente 23/11/2026, 3A: "Dare uno spazio… poi fai spazio, poi la moneta… sennò in un blocco di testo non si riesce a leggere" */
+.domanda code.in{display:inline!important;font-size:.95em!important}
+.domanda .conta{display:table!important;margin-left:auto!important}
+.domanda .scelte{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px}
+/* 6 risposte da cliccare: piccole e uguali in tutte le domande */
+.scelte button,#scelte button{font-size:18px!important;font-weight:400!important;padding:7px 14px!important;min-height:0!important}
+/* 7 riscontro dopo la risposta */
+.esito,#esito{font-size:19px!important;line-height:1.4!important}
+/* 8 codice */
+html body pre.codice,html body pre.codice.lungo,html body .codice pre{font-size:26px}  /* senza !important: il codice troppo lungo si rimpicciolisce da solo */
+html body pre.codice input.casella,html body .codice input{font-size:24px}
+/* 9 Esploratore */
+.esploratore li,.espl .r{font-size:18px!important}
+/* 10 pulsanti (Controlla, Aiuto, Avanti, Gioca) */
+button:not(.pallino),.btn{font-size:18px!important}
+/* 11 contatore «Domanda 1 di 1» */
+.conta,#conta{font-size:13px!important}
+/* telefono */
+@media (max-width:600px){
+  h1{font-size:19px!important}
+  .livello h2{font-size:17px!important}
+  .domanda p,#domanda,.domanda,.domanda ul,.domanda li,.domanda .punti{font-size:19px!important}
+  .traccia,.missione,.righe,.lista,.ev-nota,.esito,#esito{font-size:17px!important}
+  html body pre.codice,html body pre.codice.lungo,html body .codice pre{font-size:clamp(11px,3.9vw,19px)}
+  html body pre.codice input.casella,html body .codice input{font-size:clamp(11px,3.7vw,18px)}
+}
+
+/* 12 contrasto: il pulsante giallo resta giallo con testo scuro anche con il tema scuro
+   (utente 24/11/2026, 6A: "La scritta scura su sfondo scuro non funziona."; controllo: node tools/controlla-contrasto.mjs) */
+button.primo,button.primo.invita,.sim-tasti button.gioca,.sim-tasti button.gioca.invita{background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+/* 13 «◀ Indietro» e «↺ Ricomincia» piccoli in alto a destra (utente 24/11/2026, 6A: "Come si fa a ritornare indietro?") */
+.nav-unica{position:fixed;top:8px;right:8px;z-index:60;display:flex;gap:6px}
+.nav-unica button{font:400 14px "Segoe UI",Arial,sans-serif!important;padding:4px 10px!important;min-height:0!important;border-radius:999px;border:1.5px solid #D9DBC8;background:#FFFFFF;color:#2C2C2C;cursor:pointer}
+.nav-unica button:disabled{opacity:.35;cursor:default}
+.nav-unica button:focus-visible{outline:3px solid #6E7C6D;outline-offset:2px}
+/* 14 niente pulsante per saltare la domanda (utente 24/11/2026, 6A: "leva questo passadopo, leva questo passadopo, leva questo passadopo. Li confondiamo solamente.") */
+.barra-salta{display:none!important}
+/* 15 «◀ Indietro» accanto al «↺ Ricomincia» della pagina, stesso aspetto (pagine Unity) */
+.nav-dentro{font-size:14px;padding:4px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer;margin-left:8px}.nav-dentro:disabled{opacity:.4;cursor:default}
+/* 16 SOLO i pulsanti gialli spenti (Guarda, Gioca, Avanti), le risposte restano come sono (utente 24/11/2026, 5A: "Ti ho chiesto solamente di quel cazzo di pulsante che dovevi cambiare, no tutto quanto."): grigio chiaro con scritta scura, si legge con tutti e due i temi (utente 24/11/2026, 5A, «▶ Guarda come legge» spento: "non si legge un cazzo qua" · "Non puoi mettere la scritta scura su sfondo scuro.") */
+button.primo:disabled,button.invita:disabled,.sim-tasti button:disabled{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;opacity:1!important;cursor:default}
+
+/* 17 il bottone da cliccare per andare avanti pulsa SEMPRE di giallo, anche se è l'unico (Inizia, Gioca, Salta su…, Avanti, Controlla); gli altri sono spenti, le risposte non pulsano (utente 24/11/2026, 7A: "Devi sempre indicare il bottone che devono cliccare… gioca, salta su asse 1, avanti, questi qua si devono sempre illuminare… in Roblox e in Unity, in tutte quante"; controllo: tools/controlla-frasi-esercizi.py) */
+button.primo:not(:disabled),button.avanti:not(:disabled),button.invita:not(:disabled){animation:invita 1.2s ease-in-out infinite}
+#avanti:not(:disabled),.btn-avanti:not(:disabled),.btn-prova:not(:disabled),.sim-tasti button.gioca:not(:disabled){animation:invita 1.2s ease-in-out infinite}
+@keyframes invita{50%{box-shadow:0 0 0 5px rgba(255,195,0,.9),0 0 12px 4px rgba(255,195,0,.45)}}  /* primo gradino LEGGERO, si vede ma non abbaglia; il bagliore forte (invita-forte) arriva solo dopo 10 secondi senza clic (utente 29/11/2026, 5B «Guarda come legge»: "è partito subito fortissimo… Quando deve partire il tasto a lampeggiare?"; prima: alone forte del 26/11 "manco si vede l'illuminazione") */
+@media (prefers-reduced-motion:reduce){button.primo:not(:disabled),button.avanti:not(:disabled),button.invita:not(:disabled),#avanti:not(:disabled),.btn-avanti:not(:disabled),.btn-prova:not(:disabled){animation:none;box-shadow:0 0 0 4px rgba(255,195,0,.6)}}
+
+/* 18 giallo pieno dei bottoni «invita» anche nel tema scuro; Aiuto spento (senza «invita») resta spento */
+button.invita:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+/* 19 la scelta cliccata ha sempre una piccola accensione: bordo giallo fermo (utente 24/11/2026, 7A); la mette navigazione-esercizi.js */
+.scelte button.cliccata,#scelte button.cliccata,.tipi button.cliccata,.opzioni button.cliccata{border-color:#FFC300!important;box-shadow:inset 0 0 0 1px #FFC300}
+/* 20 errori in rosso, mai giallo; giusto in verde (utente 24/11/2026: "Gli errori si scrivono in rosso… le cose giuste si fanno in verde") */
+.esito.aiuto{background:#FDECEA!important;color:#C0392B!important}
+/* 21 «Controlla» (.btn-prova) giallo pieno con scritta scura, anche nel tema scuro; spento: grigio (revisione 24/11/2026, 2A e U3A) */
+.btn-prova:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+.btn-prova:disabled{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;opacity:1!important;cursor:default}
+
+/* 20 BOTTONE UNICO (un solo bottone e nessuna risposta da scegliere), due gradini: illuminazione di prima; dopo 10 secondi senza clic (Unity 15) bagliore forte (utente 27/11/2026); niente scheda scura né mano (utente 28/11/2026: "la manina che oscura tutto, eccetera, quella la leviamo"); le classi le mette la navigazione unica */
+.bottone-unico{animation:invita 1.2s ease-in-out infinite}
+button.bottone-unico.unico-forte:not(:disabled){animation:invita-forte .9s ease-in-out infinite!important;position:relative;z-index:5}
+@keyframes invita-forte{0%,100%{box-shadow:0 0 0 8px #FFC300,0 0 24px 10px rgba(255,130,0,.95);transform:scale(1.08)}50%{box-shadow:0 0 0 10px #FFC300,0 0 30px 12px rgba(255,140,0,.95);transform:scale(1.14)}}
+/* 24 · il bottone che brilla sta lontano dalle scritte: il bagliore forte non le copre mai (utente 30/11/2026, 9A: "se brilla molto forte, va a coprire le scritte sopra, quindi il pulsante deve stare un po' più lontano dalle scritte… è una regola universale") */
+:has(> button.bottone-unico) > button{margin-top:36px!important;margin-bottom:16px!important}   /* anche i bottoni accanto (Controlla + Aiuto) si staccano, così restano allineati */
+/* risposte da scegliere dopo 15 secondi senza clic: tutte uguali, luce gialla che va e viene, nessuna in più delle altre (utente 28/11/2026) */
+button.risposte-richiamo:not(:disabled){animation:risposte-luce 1.4s ease-in-out infinite}
+@keyframes risposte-luce{0%,100%{box-shadow:0 0 0 0 rgba(255,195,0,0)}50%{box-shadow:0 0 0 5px #FFC300,0 0 18px 6px rgba(255,195,0,.8)}}
+@media (prefers-reduced-motion:reduce){button.risposte-richiamo:not(:disabled){animation:none;box-shadow:0 0 0 4px #FFC300}}
+@media (prefers-reduced-motion:reduce){button.bottone-unico.unico-forte:not(:disabled){animation:none!important;box-shadow:0 0 0 8px #FFC300,0 0 30px 14px rgba(255,140,0,.9)}}
+
+/* PRIMA SI SCRIVE, POI SI CONTROLLA: «Controlla» spento finché la casella è vuota (utente 29/11/2026, 5B: "Deve cominciare a illuminarsi solamente dopo che ha scritto il testo") */
+button.aspetta-scrittura,button.primo.aspetta-scrittura,button.invita.aspetta-scrittura{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;animation:none!important;box-shadow:none!important;transform:none!important;pointer-events:none;cursor:default}
+/* RIQUADRO DA CLICCARE: l'Esploratore in cui si deve cliccare una riga pulsa tutto di giallo finché non si clicca (utente 29/11/2026, 5B: "devi illuminare la finestra dell'esploratore, così capisce che deve andare a cliccare una di queste cose") */
+.esploratore.clic{outline:3px solid #FFC300;outline-offset:2px;animation:riquadro-luce 1.4s ease-in-out infinite}
+@keyframes riquadro-luce{0%,100%{box-shadow:0 0 0 0 rgba(255,195,0,0)}50%{box-shadow:0 0 0 6px rgba(255,195,0,.55),0 0 18px 6px rgba(255,195,0,.45)}}
+@media (prefers-reduced-motion:reduce){.esploratore.clic{animation:none;box-shadow:0 0 0 5px rgba(255,195,0,.6)}}
+/* 22 SCRITTE LEGGIBILI IN TUTTI E DUE I TEMI, valori misurati (skill colori-leggibili; utente 30/11/2026, 5B col tema scuro: "non si vede niente…
+   Cose del genere non devi più presentarmele… Metti dei controlli, metti dei blocchi"; blocco tools/controlla-luci-esercizi.py, scritte almeno 4,5:1).
+   Riga Script e riga Variabili dell'Esploratore: il blu #5C8CF0 col testo bianco era 3,2:1, #3A6BD9 è 5,0:1. Contatore: fondo chiaro fisso, così si legge
+   anche nelle pagine col tema scuro (prima grigio #6E7C6D, 4,4:1 sul bianco e 3,8:1 sul nero). */
+.esploratore li.script{background:#3A6BD9!important;color:#FFFFFF!important}
+.conta,#conta{background:#F4F5E4!important;color:#4E5A4D!important;border:1.5px solid #D9DBC8;border-radius:999px;padding:2px 10px}
+/* 23 O SI CLICCA O NON C'È (utente 30/11/2026, 5A, «▶ Guarda come legge» spento dopo l'animazione: "Questo sembra un pulsante cliccabile, ma non è cliccabile.
+   Quindi, cioè, o levi sto pulsante che non è cliccabile, oppure lo rendi cliccabile… Ma così non va bene"). Un bottone di azione già usato (Avanti, Controlla,
+   Gioca, Guarda…) sparisce; il posto resta, così la pagina non salta. «Guarda come legge» invece torna cliccabile come «▶ Guarda di nuovo» (classe secondario:
+   bottone normale, mai giallo, non conta come passo obbligato). Le risposte già date restano, con il rosso e il verde. Prima (24/11/2026) il bottone spento
+   restava grigio chiaro con la scritta scura. Blocco: tools/controlla-luci-esercizi.py. */
+button.primo:disabled,button.avanti:disabled,button.invita:disabled,.sim-tasti button:disabled,.btn-prova:disabled,.btn-avanti:disabled,#avanti:disabled{visibility:hidden!important}
+button.secondario,button.secondario:not(:disabled){background:transparent!important;border:1.5px solid currentColor!important;color:inherit!important;animation:none!important;box-shadow:none!important;transform:none!important}
+
+/* 25 nomi dentro i pulsanti gialli sempre scuri, anche nel tema scuro (azzurro sul giallo non si legge; utente 30/11/2026, 7A) */
+button.primo:not(.secondario) i,button.primo:not(.secondario) em,button.primo:not(.secondario) em.np,button.avanti:not(.secondario) i,button.avanti:not(.secondario) em,button.avanti:not(.secondario) em.np,button.invita:not(.secondario) i,button.invita:not(.secondario) em,button.invita:not(.secondario) em.np,button.bottone-unico:not(.secondario) i,button.bottone-unico:not(.secondario) em,button.bottone-unico:not(.secondario) em.np{color:#2C2C2C!important}
+/* 26 «◀ Indietro» dentro la pagina: spento = non c'è (o si clicca o non c'è, utente 30/11/2026) */
+.nav-dentro:disabled{visibility:hidden!important}
+/* 27 nomi in corsivo blu dentro i riquadri che restano chiari anche nel tema scuro (aiuto rosa): blu scuro, mai azzurro (#8AB4FF sul rosa = 1,8:1, 9A livello 2, 30/11/2026) */
+.esito.aiuto em.np,.esito.aiuto i,.esito.aiuto em{color:#1F5FB0!important}
+</style><!-- /stile-unico -->
+</head><body>
+<div class="pag">
+<header><h1>Palestra di Unity 2 · parte 3 · Gli animali e gli urti</h1><div><span id="conta"></span><button id="ricomincia" type="button">↺ Ricomincia</button></div></header>
+<div id="sez"></div>
+<div id="intro"></div>
+<div id="desc"></div>
+<div id="vis"></div>
+<div id="domanda"></div>
+<div id="scelte"></div>
+<div id="esito" role="status"></div>
+<div class="riga-btn" id="tasti"><button id="rivedi" class="btn btn-aiuto" type="button" hidden>↺ Rivedi</button><button id="avanti" class="btn btn-avanti" type="button" hidden>Avanti ▶</button></div>
+<div id="note"></div>
+</div>
+<span class="play" id="segnaleAnim" style="display:none" aria-hidden="true"></span>
+
+
+<script>
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+let GEN = 0;                                   /* cambia a ogni schermata: le animazioni vecchie si fermano */
+const vivo = g => g === GEN;
+const pausa = (ms, g) => new Promise(r => setTimeout(r, ms));
+function tween(ms, f, g){ return new Promise(r => { const t0 = performance.now();
+  (function k(t){ if(!vivo(g)) return r(); const p = Math.min(1, (t - t0) / ms); f(p); if(p < 1) requestAnimationFrame(k); else r(); })(t0); }); }
+const ease = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
+function el(tag, a, padre){ const e = document.createElementNS(NS, tag); for(const k in a) e.setAttribute(k, a[k]); if(padre) padre.appendChild(e); return e; }
+const mescola = a => { a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const teoria = righe => '<div class="teoria"><ul>' + righe.map(r => '<li>' + r + '</li>').join('') + '</ul></div>';
+
+function scriviEsito(ok, msg){ const e = $('#esito');
+  const m = /^Giusto[!:.,]?\s*/.exec(msg || '');
+  if(ok && m){ let resto = msg.slice(m[0].length); resto = resto.charAt(0).toUpperCase() + resto.slice(1);
+    e.innerHTML = '<div class="giusto-box"><div class="giusto-cerchio">✓</div><div class="giusto-t">Giusto!</div>' + (resto ? '<div class="giusto-p">' + resto + '</div>' : '') + '</div>'; }
+  else e.innerHTML = msg || '';
+  e.className = msg ? (ok ? 'ok' : 'no') : ''; }
+
+/* ---------- la finestra di Unity: Hierarchy, Scene con ▶ Play, Project, Inspector ---------- */
+function unity(o){ o = o || {}; const H = o.h || 240;
+  $('#vis').innerHTML = `<div class="uni"><div class="c-hier" id="hier"></div><div class="c-sc"><div class="barra"><button type="button" class="play" id="play" disabled>▶ Play</button></div><div id="menuU"></div>
+    <svg class="scena" id="svg" viewBox="0 0 640 ${H}" role="img" aria-label="scena del gioco"></svg>
+    ${o.console ? '<div class="console" id="console" hidden><div class="tit">Console</div><div class="err">⛔ UnassignedReferenceException: The variable tronco of Trappola has not been assigned.</div></div>' : ''}</div>
+    <div class="c-proj" id="proj"></div><div class="c-ins" id="ins"></div></div><div id="cod"></div><div id="extra"></div><div class="didasc" id="didasc"></div>`;
+  const s = $('#svg');
+  const d = el('defs', {}, s);
+  const lg = el('linearGradient', {id:'cielo', x1:0, y1:0, x2:0, y2:1}, d);
+  el('stop', {offset:0, 'stop-color':'#CFE6FF'}, lg); el('stop', {offset:1, 'stop-color':'#F4FAFF'}, lg);
+  el('rect', {x:0, y:0, width:640, height:H, fill:'url(#cielo)', id:'sfondo'}, s);
+  return s; }
+const play = on => { const p = $('#play'); if(p) p.classList.toggle('acceso', on); };
+const didasc = t => { const d = $('#didasc'); if(d) d.innerHTML = t ? '<span id="dtxt">' + t + '</span>' : ''; };
+function fase(t){ togliFrecce(); didasc(t); }
+const segnale = on => { const s = $('#segnaleAnim'); if(s) s.classList.toggle('acceso', on); };   /* acceso finché la figura dopo la risposta non ha finito */
+const TEL = () => innerWidth <= 600;
+const guardaScena = () => { const s = $('#svg'); if(!s) return; const r = s.getBoundingClientRect(); if(r.top < 0 || r.bottom > innerHeight) s.scrollIntoView({block:'center', behavior:'instant'}); };
+const tornaEsito = () => { const e = $('#esito'); if(!e || !e.textContent) return; const r = e.getBoundingClientRect(); if(r.top < 0 || r.bottom > innerHeight) e.scrollIntoView({block:'center', behavior:'smooth'}); };
+const capt = (x, t) => fase(t ? (x.sbagliata ? 'Ecco la risposta giusta. ' : '') + t : '');
+
+/* Hierarchy: lista di {k, n, cls, rientro, caret}; o.clic = true oppure le chiavi che sono pulsanti */
+function hier(lista, o){ o = o || {}; const cl = k => o.clic === true || (Array.isArray(o.clic) && o.clic.includes(k));
+  let h = '<div class="pannello"><div class="tit">Hierarchy</div><div class="voce scena-r"><span class="caret">▾</span><span class="ic-unity"></span>Prototype 2</div>';
+  lista.forEach(v => { if(typeof v === 'string') v = {k:v}; const n = v.n || v.k, tag = cl(v.k) ? 'button' : 'div';
+    h += `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="voce${v.rientro ? ' rientro' : ' r1'}${v.cls ? ' ' + v.cls : ''}" data-k="${v.k}" id="h-${v.k}">${v.caret ? '<span class="caret">▾</span>' : ''}<span class="cubetto"></span><i>${n}</i></${tag}>`; });
+  const tv = cl('vuoto') ? 'button' : 'div';
+  h += `<${tv} ${tv === 'button' ? 'type="button" ' : ''}class="voce vuoto" data-k="vuoto" id="h-vuoto" aria-label="spazio vuoto della Hierarchy"></${tv}>`;
+  $('#hier').innerHTML = h + '</div>'; }
+/* Project: lista di {k, tipo:'script'|'mat'} */
+function proj(lista, o, dove){ o = o || {}; const cl = k => o.clic === true || (Array.isArray(o.clic) && o.clic.includes(k));
+  let h = '<div class="pannello"><div class="tit">Project · Assets</div>';
+  lista.forEach(v => { const tag = cl(v.k) ? 'button' : 'div', ic = v.tipo === 'pref' ? '<span class="ic-pref"></span>' : v.tipo === 'cart' ? '<span class="ic-cart"></span>' : v.tipo === 'fis' || v.tipo === 'leg' ? '<span class="ic-mat ' + v.tipo + '"></span>' : v.tipo === 'mat' ? '<span class="ic-mat"></span>' : '<span class="ic-script">#</span>';
+    h += `<${tag} ${tag === 'button' ? 'type="button" ' : ''}class="voce${v.rientro ? ' rientro' : ''}" data-k="p-${v.k}" id="p-${v.k}">${ic}<i>${v.k}</i></${tag}>`; });
+  $(dove || '#proj').innerHTML = h + '</div>'; }
+/* Inspector: comps = [{h, k, spunta, on, clic, cornice, righe:[{k, n, v, obj, clic} | {k, n, spunta, on, clic}]}] */
+const VEC = /^-?[\d.]+, -?[\d.]+, -?[\d.]+$/;
+const vecHTML = v => v.split(', ').map((n, i) => `<span class="ax">${'XYZ'[i]}</span><span class="num">${n}</span>`).join('');
+function isp(nome, comps, o, dove){ o = o || {}; const d = $(dove || '#ins'); if(!d) return;
+  if(!nome){ d.innerHTML = '<div class="ispettore"><div class="tit">Inspector</div><div class="ins-vuoto"></div></div>'; return; }
+  let h = `<div class="ispettore"><div class="tit">Inspector</div><div class="r ogg" data-k="nome"><span class="cubetto"></span>${o.asset ? '' : '<span class="casella on"></span>'}<span class="v nomev">${nome}</span></div>`;
+  comps.forEach(c => { h += `<div class="comp${c.cornice ? ' cornice-' + c.cornice : ''}" data-c="${c.k || ''}">`;
+    const cas = c.spunta ? `<span class="casella${c.on ? ' on' : ''}"></span>` : '';
+    h += c.clic ? `<button type="button" class="r hr" data-k="${c.k}">${cas}<span>${c.h}</span></button>` : `<div class="h r" data-k="${c.k || ''}">${cas}<span>${c.h}</span></div>`;
+    (c.righe || []).forEach(r => { const tag = r.clic ? 'button' : 'div';
+      h += `<${tag} class="r" data-k="${r.k}"${r.clic ? ' type="button"' : ''}><span>${r.n}</span>` + (r.spunta ? `<span class="casella${r.on ? ' on' : ''}"></span>` : VEC.test(r.v) ? `<span class="v vec">${vecHTML(r.v)}</span>` : `<span class="v${r.obj ? ' obj' : ''}">${r.v}</span>`) + `</${tag}>`; });
+    h += (c.extra || '') + '</div>'; });
+  if(o.vuoto) h += '<div class="posto-vuoto" id="postoVuoto"><span>✖</span></div>';
+  d.innerHTML = h + '</div>'; }
+function riga(k, cosa){ const r = document.querySelector(`.r[data-k="${k}"]`); if(!r) return;
+  if('evid' in cosa) r.classList.toggle('evid', cosa.evid);
+  if('on' in cosa){ const c = r.querySelector('.casella'); if(c) c.classList.toggle('on', cosa.on); }
+  if('v' in cosa){ const v = r.querySelector('.v'); if(v){ if(v.classList.contains('vec') && VEC.test(cosa.v)) v.innerHTML = vecHTML(cosa.v); else v.textContent = cosa.v;
+    if(v.classList.contains('lamp-none') && !/None/.test(cosa.v)){ v.classList.remove('lamp-none'); v.classList.add('lampeggia'); } } } }
+/* freccia rossa che lampeggia sul valore che cambia (utente 26/11/2026, U5) */
+function freccia(sel, on){ const r = document.querySelector(sel); if(!r) return; let f = r.querySelector('.freccia-lamp');
+  const c = r.querySelector('.casella'), v = r.querySelector('.v') || (c && c !== r.firstElementChild ? c : null);   /* intestazione con la spunta all'inizio (Mesh Renderer): la freccia va in fondo, la riga non si sposta (revisore 29/11/2026) */
+  if(on && !f){ f = document.createElement('span'); f.className = 'freccia-lamp'; f.setAttribute('aria-hidden', 'true'); f.textContent = '➜'; r.insertBefore(f, v || null); }
+  if(!on && f) f.remove();
+  if(on && !TEL() && largo() && $('#dtxt') && $('#dtxt').textContent.trim() && $('#dtxt').textContent.length < 110 && !document.querySelector('.nota')){ const t = $('#dtxt').innerHTML; didasc(''); notaSinistra(t, sel, GEN); }   /* la scritta sta accanto alla freccia (utente 29/11/2026) */
+  /* la casella che dice None lampeggia con il bordo rosso (revisore 29/11/2026) */
+  if(v && v.classList.contains('v')){ const none = v.classList.contains('obj') && /None/.test(v.textContent); v.classList.toggle('lampeggia', on && !none); v.classList.toggle('lamp-none', on && none); }
+  if(v && v.classList.contains('casella')) v.classList.toggle('lampeggia', on); }
+const RS = k => `.r[data-k="${k}"]`;
+const sel = k => { document.querySelectorAll('#hier .voce').forEach(v => v.classList.toggle('sel', v.dataset.k === k)); };
+
+/* componenti veri di Unity */
+const TR = (pos, sca, rot) => ({h:'Transform', k:'tr', righe:[{k:'pos', n:'Position', v:pos || '0, 0, 0'}, {k:'rot', n:'Rotation', v:rot || '0, 0, 0'}, {k:'sca', n:'Scale', v:sca || '1, 1, 1'}]});
+const MR = on => ({h:'Mesh Renderer', k:'mr', spunta:true, on:on !== false});
+const chiuso = c => Object.assign({}, c, {righe:[]});   /* riquadro con solo il titolo: figura più bassa */
+const BCS = mat => ({h:'Box Collider', k:'bc', spunta:true, on:true, righe:[{k:'trig', n:'Is Trigger', spunta:true, on:false}, {k:'prov', n:'Provides Contacts', spunta:true, on:false}, {k:'mat', n:'Material', v:mat || 'None (Physics Material)', obj:true}, {k:'cen', n:'Center', v:'0, 0, 0'}, {k:'siz', n:'Size', v:'1, 1, 1'}]});
+/* ---------- frecce rosse sopra la pagina (dal testo o da una finestra a un'altra) ---------- */
+function strato(){ let s = $('#strato'); const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
+  if(!s){ s = document.createElementNS(NS, 'svg'); s.id = 'strato';
+    s.innerHTML = '<defs><marker id="mv" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#CC1BA8"/></marker><marker id="mvL" viewBox="0 0 10 10" markerUnits="userSpaceOnUse" markerWidth="30" markerHeight="30" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#CC1BA8" stroke="#FFFFFF" stroke-width="1"/></marker></defs>';
+    document.body.appendChild(s); }
+  s.setAttribute('style', `position:absolute;left:0;top:0;width:${W}px;height:${H}px;pointer-events:none;z-index:60;overflow:visible`); return s; }
+function togliFrecce(){ const s = $('#strato'); if(s) s.remove(); document.querySelectorAll('.chip-volo, .nota').forEach(e => e.remove()); document.querySelectorAll('.evid-b').forEach(e => e.classList.remove('evid-b'));
+  const ex = $('#extra'); if(ex) ex.style.height = ''; }
+let LARGO = innerWidth; addEventListener('resize', () => { if(innerWidth !== LARGO){ LARGO = innerWidth; togliFrecce(); } });  /* sul telefono la barra del browser cambia solo l'altezza: le frecce restano */
+const rett = t => { if(typeof t === 'string') t = document.querySelector(t); if(typeof t === 'function') t = t(); if(!t) return null; if(t.getBoundingClientRect) t = t.getBoundingClientRect(); return {x:t.left + scrollX, y:t.top + scrollY, w:t.width || 0, h:t.height || 0}; };
+function bordo(r, tx, ty, m){ const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = tx - cx, dy = ty - cy; if(!r.w && !r.h) return [cx, cy];
+  const k = Math.min(Math.abs(dx) > .01 ? (r.w / 2 + m) / Math.abs(dx) : 1e9, Math.abs(dy) > .01 ? (r.h / 2 + m) / Math.abs(dy) : 1e9); return k >= 1 ? [cx, cy] : [cx + dx * k, cy + dy * k]; }
+/* punto della scena (coordinate del disegno) come bersaglio di una freccia */
+const punto = (x, y, w, h) => () => { const s = $('#svg'); if(!s) return null; const m = s.getScreenCTM(); if(!m) return null;
+  const a = new DOMPoint(x, y).matrixTransform(m), b = new DOMPoint(x + (w || 0), y + (h || 0)).matrixTransform(m); return {left:a.x, top:a.y, width:b.x - a.x, height:b.y - a.y}; };
+/* freccia rossa tratteggiata che parte da «da» e arriva su «a»; o.chip = nome che viaggia sulla freccia; o.ferma = si ferma prima, con il cerchio rosso barrato */
+/* percorsi che passano fuori dalle righe (revisore 29/11/2026): nello spazio tra le colonne e sotto l'Inspector */
+const largo = () => innerWidth > 600 && !!$('#hier') && !!$('#ins');
+const gapX = () => { const h = $('#hier').getBoundingClientRect(), i = $('#ins').getBoundingClientRect(); return (h.right + i.left) / 2 + scrollX; };
+const viaSu = (A, B) => { const gx = gapX(); return [[A.x + A.w - 6, A.y + A.h / 2], [gx, A.y + A.h / 2], [gx, B.y + B.h / 2], [B.x + B.w - 26, B.y + B.h / 2]]; };   /* dal Project alla riga della Hierarchy */
+const viaLato = (A, B) => viaCasella(A, B);   /* casella Material: come le altre caselle, entra da sotto e la punta si ferma fuori dal testo (revisore 29/11/2026: copriva la riga Is Trigger e la «N» di None) */
+const viaCasella = (A, B) => { const gx = gapX(), I = rett('#ins .ispettore'), yb = I.y + I.h + 14, xe = B.x + 12;                              /* dalla riga alla casella, entra da sotto */
+  return [[A.x + A.w * .62, A.y + A.h / 2], [gx, A.y + A.h / 2], [gx, yb], [xe, yb], [xe, B.y + B.h + 10]]; };   /* punta grande 30, sporge 6: si ferma 4 sotto la casella, mai sopra la «N» di None */
+/* freccia rossa tratteggiata da «da» ad «a»; o.via = percorso; o.inizio / o.fine = punti fissi; o.chip = nome che viaggia; o.ferma = si ferma prima, con il cerchio rosso barrato */
+async function vola(da, a, g, o){ o = o || {}; const A = o.inizio ? null : rett(da), B = rett(a); if((!A && !o.inizio && !o.pts) || !B || !vivo(g)) return;
+  if(o.evid && typeof da === 'string'){ const e = $(da); if(e) e.classList.add('evid-b'); }
+  let pts;
+  if(o.pts) pts = o.pts;
+  else if(o.via && largo() && A) pts = o.via(A, B);
+  else { const ca = A ? [A.x + A.w / 2, A.y + A.h / 2] : o.inizio, cb = [B.x + B.w / 2, B.y + B.h / 2];
+    const [x0, y0] = o.inizio || bordo(A, cb[0], cb[1], 2), [x1, y1] = o.fine || bordo(B, ca[0], ca[1], 5);
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, off = o.dritta ? 0 : Math.min(60, L * .22), cx = (x0 + x1) / 2 - (y1 - y0) / L * off, cy = (y0 + y1) / 2 + (x1 - x0) / L * off;
+    pts = []; for(let i = 0; i <= 30; i++){ const p = i / 30; pts.push([(1-p)*(1-p)*x0 + 2*(1-p)*p*cx + p*p*x1, (1-p)*(1-p)*y0 + 2*(1-p)*p*cy + p*p*y1]); } }
+  const seg = [0]; for(let i = 1; i < pts.length; i++) seg.push(seg[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const tot = seg[seg.length - 1] || 1;
+  const fino = L => { const out = [pts[0]]; for(let i = 1; i < pts.length; i++){ if(seg[i] <= L){ out.push(pts[i]); continue; } const t = (L - seg[i - 1]) / ((seg[i] - seg[i - 1]) || 1); out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]); break; } return out; };
+  const s = strato(), path = el('path', {fill:'none', stroke:'#CC1BA8', 'stroke-width':4, 'stroke-dasharray':'9 6', 'stroke-linecap':'round', 'stroke-linejoin':'round'}, s);
+  const luce = o.luce || LUCE || !!o.scritta; if(luce) path.classList.add('freccia-luce');
+  let chip = null; if(o.chip){ chip = document.createElement('div'); chip.className = 'chip-volo'; chip.innerHTML = '<i>' + o.chip + '</i>'; document.body.appendChild(chip); }
+  if(!o.scritta && o.via && !TEL() && largo() && $('#dtxt') && $('#dtxt').textContent.trim()){ o.scritta = $('#dtxt').innerHTML; didasc(''); }   /* nessuna scritta sotto la scena quando c'è una freccia (utente 29/11/2026) */
+  if(o.scritta) scrittaAccanto(o.scritta, pts, !!o.via);
+  const fin = o.ferma || 1; let ult = pts[0]; const TI = rett('#ins .ispettore .tit');
+  await tween(o.ms || 1500, p => { const q = fino(tot * p * fin); ult = q[q.length - 1]; path.setAttribute('d', 'M' + q.map(c => c[0] + ' ' + c[1]).join(' L'));
+    if(chip){ chip.style.left = ult[0] + 'px'; chip.style.top = ult[1] + 'px';
+      /* il nome che viaggia non copre il titolo «Inspector» (revisore 29/11/2026) */
+      chip.style.visibility = TI && ult[1] > TI.y - 16 && ult[1] < TI.y + TI.h + 16 && ult[0] + 8 < TI.x + TI.w && ult[0] + 160 > TI.x ? 'hidden' : ''; } }, g);
+  if(!vivo(g)){ if(chip) chip.remove(); return; }
+  if(fin < 1){ const [x, y] = ult; el('circle', {cx:x, cy:y, r:16, fill:'#fff', stroke:'#C62828', 'stroke-width':5}, s); el('line', {x1:x - 11, y1:y + 11, x2:x + 11, y2:y - 11, stroke:'#C62828', 'stroke-width':5}, s); if(chip) chip.remove(); }
+  else { path.setAttribute('marker-end', luce ? 'url(#mvL)' : 'url(#mv)'); if(chip) chip.remove(); } }
+/* la scritta di una freccia sta accanto alla freccia, mai sotto la scena (utente 29/11/2026: "Se c'è una freccia rossa, non devi scrivere sotto… La scritta deve stare a fianco alla freccia rossa.")
+   computer: nella colonna di sinistra, accanto al tratto verticale, nello spazio libero tra Hierarchy e Project o sotto Project; telefono: accanto a metà freccia */
+let LUCE = false;
+function scrittaAccanto(testo, pts, via){ const n = document.createElement('div'); n.className = 'nota accanto'; n.innerHTML = testo; document.body.appendChild(n);
+  const W = document.documentElement.clientWidth + scrollX; let x, y;
+  if(via && largo()){ const gx = gapX(), H = rett('#hier .pannello') || rett('#hier'), P = rett('#proj') || rett('#proj .pannello');
+    n.style.maxWidth = Math.max(120, gx - 12 - H.x) + 'px'; const w = n.offsetWidth, h = n.offsetHeight;
+    const ys = pts.map(q => q[1]), yT = Math.min(...ys), yB = Math.max(...ys);
+    const zA = [H.y + H.h + 8, P.y - 8], zB = [P.y + P.h + 8, P.y + P.h + 8 + h];
+    const z = (zA[1] - zA[0] >= h && Math.min(zA[1], yB) - Math.max(zA[0], yT) > 10) ? zA : zB;
+    const c = (Math.max(z[0], yT) + Math.min(z[1], yB)) / 2; y = Math.max(z[0], Math.min(c - h / 2, z[1] - h)); x = gx - 12 - w;
+    const ex = $('#extra'), U = rett('.uni'); if(ex && !ex.innerHTML && y + h + 12 > U.y + U.h) ex.style.height = (y + h + 12 - U.y - U.h) + 'px'; }
+  else { const m = pts[Math.floor(pts.length / 2)], w = n.offsetWidth, h = n.offsetHeight; x = Math.max(4, Math.min(m[0] + 16, W - w - 4)); y = m[1] - h / 2; }
+  n.style.left = x + 'px'; n.style.top = y + 'px'; }
+/* scritta nella colonna di sinistra, alla stessa altezza della cosa, con la freccia che entra da sinistra; telefono: sotto l'Inspector */
+async function notaSinistra(testo, a, g){ if(!largo()) return nota(testo, a, g); const B = rett(a), H = rett('#hier .pannello') || rett('#hier'); if(!B || !H || !vivo(g)) return;
+  const gx = gapX(), n = document.createElement('div'); n.className = 'nota'; n.innerHTML = testo; n.style.maxWidth = (testo.replace(/<[^>]+>/g, '').length > 60 ? gx - 14 - H.x : Math.min(165, gx - 14 - H.x)) + 'px'; document.body.appendChild(n);
+  const w = n.offsetWidth, h = n.offsetHeight, x = H.x, P = rett('#proj') || H; let y = B.y + B.h / 2 - h / 2;
+  if(y < P.y + P.h + 8 && y + h > H.y) y = P.y + P.h + 8;
+  const CO = rett('#cod .codice'); if(CO && B.y >= CO.y - 2 && y + h > CO.y - 4) y = Math.max(P.y + P.h + 8, CO.y - h - 6);   /* la scritta non copre mai il codice: sta sopra, nello spazio vuoto a sinistra */   /* mai sopra le righe di Hierarchy e Project (revisore 29/11/2026) */
+  n.style.left = x + 'px'; n.style.top = y + 'px'; const yi = Math.max(y + 10, Math.min(y + h - 10, B.y + B.h / 2));
+  await vola(null, a, g, {ms:700, dritta:true, inizio:[x + w + 2, yi], fine:[B.x - 4, B.y + B.h / 2]}); }
+/* freccia dalla scritta sotto la scena alla cosa di cui parla: parte dall'inizio della scritta e arriva sul lato della cosa */
+/* la coda parte sopra la scritta e va dritta: non passa mai sopra le parole (revisore 29/11/2026) */
+function indica(a, g){ const d = rett('#dtxt'), B = rett(a); if(!d || !B) return Promise.resolve();
+  if(!TEL() && largo()){ const t = $('#dtxt').innerHTML; didasc(''); return notaSinistra(t, a, g); }   /* la scritta sta accanto alla freccia, mai sotto la scena (utente 29/11/2026) */
+  if(TEL()){ const f = document.createElement('div'); f.className = 'nota freccia-corta'; f.textContent = '➜'; document.body.appendChild(f);
+    const cv = typeof a === 'string' && document.querySelector(a + ' > .v'), C = cv ? rett(cv) : null;
+    f.style.left = (C ? C.x - 34 : Math.max(2, B.x - 4)) + 'px'; f.style.top = (B.y + Math.min(B.h, 40) / 2 - 16) + 'px'; return Promise.resolve(); }   /* telefono: freccia corta che lampeggia, sul bordo sinistro della cosa */
+  const sotto = B.y > d.y + d.h;
+  if(sotto && (!TEL() || ($('#domanda') && $('#domanda').textContent.trim()))) return Promise.resolve();  /* telefono: niente freccia sopra la domanda */
+  const x0 = d.x + 30, y0 = sotto ? d.y + d.h + 8 : d.y - 8, sinistra = B.x > x0 + 60;
+  return vola(null, a, g, {ms:700, dritta:true, inizio:[x0, y0], fine: sinistra ? [B.x - 4, B.y + B.h / 2] : [B.x + B.w + 4, B.y + B.h / 2]}); }
+/* scritta-freccia vicino alla cosa indicata (revisore 29/11/2026): o.at = punto della scena dove sta la scritta; o.lato 'destra' = a destra del pannello; altrimenti sotto l'Inspector, la punta entra nella cosa da sotto */
+async function nota(testo, a, g, o){ o = o || {}; const B = rett(a); if(!B || !vivo(g)) return;
+  const n = document.createElement('div'); n.className = 'nota'; n.innerHTML = testo; document.body.appendChild(n);
+  const w = n.offsetWidth, h = n.offsetHeight, W = document.documentElement.clientWidth + scrollX; let x, y, ini, fin;
+  if(o.riga && (!largo() || TEL())){ n.classList.add('in-riga'); n.innerHTML = '▲ ' + testo; const r = $(a); r.after(n); return; }   /* telefono: la scritta sotto la riga, dentro la Hierarchy */
+  if(o.sotto && largo()){ const P = rett(o.sotto); n.style.maxWidth = (P.w - 6) + 'px'; const w2 = n.offsetWidth, h2 = n.offsetHeight, gx = gapX();
+    x = P.x; y = P.y + P.h + 22; n.style.left = x + 'px'; n.style.top = y + 'px';
+    const ex = $('#extra'); const U = rett('.uni'); if(ex && !ex.innerHTML && y + h2 + 12 > U.y + U.h) ex.style.height = (y + h2 + 12 - U.y - U.h) + 'px';
+    await vola(null, a, g, {ms:900, pts:[[x + w2 / 2, y - 2], [x + w2 / 2, y - 12], [gx, y - 12], [gx, B.y + B.h / 2], [B.x + B.w - 26, B.y + B.h / 2]]}); return; }
+  if(o.at){ const q = punto(o.at[0], o.at[1])(); x = q.left + scrollX - w / 2; y = q.top + scrollY - h / 2; x = Math.max(4, Math.min(x, W - w - 4)); }
+  else if(o.lato === 'destra'){ const P = rett(o.pannello); x = P.x + P.w + 34; y = B.y + B.h / 2 - h / 2;
+    if(x + w > W - 4){ x = Math.max(4, W - w - 4); y = P.y + P.h + 12; ini = [x + 20, y]; fin = [B.x + B.w - 30, B.y + B.h - 4]; }
+    else { ini = [x, y + h / 2]; fin = [B.x + B.w - 30, B.y + B.h / 2]; } }
+  else { const P = rett(o.pannello || '#ins .ispettore'), xe = B.x + 14; y = P.y + P.h + 30; x = Math.max(4, Math.max(P.x, Math.min(xe - 30, P.x + P.w - w, W - w - 4))); ini = [xe, y]; fin = [xe, B.y + B.h + 8];
+    const ex = $('#extra'); if(ex && !ex.innerHTML) ex.style.height = (h + 44) + 'px'; }
+  n.style.left = x + 'px'; n.style.top = y + 'px';
+  if(o.at){ const N = {x, y, w, h}, cb = [B.x + B.w / 2, B.y + B.h / 2]; ini = bordo(N, cb[0], cb[1], 3); fin = bordo(B, x + w / 2, y + h / 2, 5); }
+  await vola(null, a, g, {ms:700, inizio:ini, fine:fin, dritta:!o.at}); }
+
+
+/* il testo resta finché il ragazzo preme Avanti, mai un'attesa a tempo (utente 26/11/2026, U5) */
+function aspettaAvanti(g){ return new Promise(r => { if(!vivo(g)) return r(); const b = document.createElement('button'); b.type = 'button'; b.id = 'btnContinua'; b.className = 'btn btn-avanti'; b.textContent = 'Avanti ▶';
+  $('#tasti').insertBefore(b, $('#avanti')); b.scrollIntoView({block:'nearest', behavior:'smooth'}); [350, 1100, 2200].forEach(ms => setTimeout(() => { if(!b.isConnected) return; const r = b.getBoundingClientRect(); if(r.bottom > innerHeight - 10) scrollBy({top: r.bottom - innerHeight + 18, behavior:'instant'}); }, ms));
+  const t = setInterval(() => { if(!vivo(g)){ clearInterval(t); b.remove(); r(); } }, 200); b.onclick = () => { clearInterval(t); b.remove(); r(); }; }); }
+/* ▶ Play illuminato: si va avanti solo con il clic */
+function premiPlay(g){ return new Promise(r => { const p = $('#play'); if(!p || !vivo(g)) return r(); p.disabled = false; p.classList.add('pulsa'); p.scrollIntoView({block:'nearest', behavior:'smooth'});
+  const t = setInterval(() => { if(!vivo(g)){ clearInterval(t); r(); } }, 200); p.onclick = () => { clearInterval(t); p.disabled = true; p.classList.remove('pulsa'); r(); }; }); }
+async function scrivi(k, testo, g){ riga(k, {v:''}); await pausa(400, g); for(let i = 1; i <= testo.length && vivo(g); i++){ riga(k, {v:testo.slice(0, i)}); await pausa(200, g); } }
+
+/* ---------- pezzi disegnati (dalla U5) ---------- */
+const prato = (s, punti) => el('polygon', {points:punti, fill:'#8BB36A', stroke:'#6E9150', 'stroke-width':2}, s);
+function cassa(s, nome, lato){ lato = lato || 50; const g = el('g', {}, s); const gi = el('g', {}, g); g._in = gi; g._perno = ` 0 ${-lato/2}`;
+  el('rect', {x:-lato/2, y:-lato, width:lato, height:lato, fill:'#C8935A', stroke:'#7A5230', 'stroke-width':3}, gi);
+  el('path', {d:`M${-lato/2} ${-lato} L${lato/2} 0 M${lato/2} ${-lato} L${-lato/2} 0`, stroke:'#7A5230', 'stroke-width':2}, gi);
+  if(nome){ const t = el('text', {y:-lato-8, 'text-anchor':'middle', 'font-size':TEL() ? 22 : 15, 'font-style':'italic', fill:'#1F5FB0', stroke:'#fff', 'stroke-width':4, 'paint-order':'stroke'}, g); t.textContent = nome; }
+  return g; }
+function omino(s){ const g = el('g', {}, s);
+  el('circle', {cx:0, cy:-62, r:12, fill:'#F2C9A0', stroke:'#2C2C2C', 'stroke-width':2}, g);
+  el('rect', {x:-13, y:-49, width:26, height:30, rx:6, fill:'#4669C8'}, g);
+  el('circle', {cx:5, cy:-64, r:2, fill:'#2C2C2C'}, g);
+  el('rect', {x:-11, y:-20, width:9, height:20, fill:'#2C2C2C'}, g); el('rect', {x:2, y:-20, width:9, height:20, fill:'#2C2C2C'}, g);
+  return g; }
+/* scritta nella scena con una freccia sull'oggetto (utente 27/11/2026, U5: "Gli umani tendono a non leggere le scritte, tendono a guardare le grafiche") */
+function etichetta(s, x, y, testoEt, xF, yF, dim){ const g = el('g', {}, s);
+  const t = el('text', {x, y, 'text-anchor':'middle', 'font-size':dim || (TEL() ? 22 : 16), 'font-weight':700, fill:'#2C2C2C', stroke:'#fff', 'stroke-width':4, 'paint-order':'stroke', 'stroke-linejoin':'round'}, g);
+  testoEt.split(/(<i>.*?<\/i>)/).filter(Boolean).forEach(p => { const it = /^<i>/.test(p); const sp = el('tspan', it ? {'font-style':'italic', fill:'#1F5FB0'} : {}, t); sp.textContent = p.replace(/<\/?i>/g, ''); });
+  const mete = xF === undefined ? [] : Array.isArray(xF) ? xF : [[xF, yF]];
+  let b = {x:x - 40, y:y - 14, width:80, height:18}; try { const bb = t.getBBox(); if(bb.width) b = bb; } catch(e){}
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  mete.forEach(([tx, ty]) => { const dx = tx - cx, dy = ty - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const k = Math.min(Math.abs(dx) > .01 ? (b.width / 2 + 3) / Math.abs(dx) : 1e9, Math.abs(dy) > .01 ? (b.height / 2 + 3) / Math.abs(dy) : 1e9);
+    const sx = cx + dx * k, sy = cy + dy * k, bx = tx - ux * 10, by = ty - uy * 10;
+    g.insertBefore(el('line', {x1:sx, y1:sy, x2:bx, y2:by, stroke:'#2C2C2C', 'stroke-width':2.5}), t);
+    g.insertBefore(el('polygon', {points:`${tx},${ty} ${bx - uy * 6},${by + ux * 6} ${bx + uy * 6},${by - ux * 6}`, fill:'#2C2C2C'}), t); });
+  return g; }
+function ret(o, k, ...a){ if(o[k]) o[k].remove(); o[k] = etichetta(...a); return o[k]; }
+function muovi(g, x, y, rot){ if(g._in){ g.setAttribute('transform', `translate(${x} ${y})`); g._in.setAttribute('transform', rot ? `rotate(${rot}${g._perno || ''})` : ''); }
+  else g.setAttribute('transform', `translate(${x} ${y})` + (rot ? ` rotate(${rot})` : '')); }
+/* tronco visto di lato (rotola) e barile, con il nome che si muove insieme */
+function tondo(s, r, colori, nome, lx, ly){ const g = el('g', {}, s); const gi = el('g', {}, g); g._in = gi;
+  el('circle', {r, fill:colori[0], stroke:colori[1], 'stroke-width':2.5}, gi); el('circle', {r:r * .55, fill:'none', stroke:colori[2], 'stroke-width':2}, gi);
+  el('line', {x1:-r * .35, y1:-r * .35, x2:r * .35, y2:r * .35, stroke:colori[1], 'stroke-width':1.5}, gi);
+  if(nome){ const a = Math.atan2(ly, lx); etichetta(g, lx, ly, '<i>' + nome + '</i>', Math.cos(a) * (r + 2), Math.sin(a) * (r + 2)); }
+  return g; }
+const tronco = (s, r, nome, lx, ly) => tondo(s, r, ['#9C6B3C', '#5E3B1C', '#C99A66'], nome, lx, ly);
+function barile(s, nome){ const g = el('g', {}, s); const gi = el('g', {}, g); g._in = gi; const r = 18;
+  el('circle', {r, fill:'#C98A45'}, gi);
+  [-10, -5, 0, 5, 10].forEach(x => { const h = Math.sqrt(r * r - x * x); el('line', {x1:x, y1:-h, x2:x, y2:h, stroke:'#7A4A1C', 'stroke-width':1.5}, gi); });   /* doghe */
+  el('circle', {r, fill:'none', stroke:'#3A3A3A', 'stroke-width':4.5}, gi); el('circle', {r:r * .62, fill:'none', stroke:'#3A3A3A', 'stroke-width':2.5}, gi);   /* cerchi di ferro */
+  if(nome){ const a = Math.atan2(-34, 48); etichetta(g, 48, -34, '<i>' + nome + '</i>', Math.cos(a) * (r + 3), Math.sin(a) * (r + 3)); }
+  return g; }
+/* ---------- frecce che lampeggiano, scritte una alla volta, casella da scrivere ---------- */
+const spegniFrecce = () => [...document.querySelectorAll('.r')].filter(r => r.querySelector('.freccia-lamp')).forEach(r => freccia(`.r[data-k="${r.dataset.k}"]`, false));
+/* lista = [[scritta, dove]]: dove = [righe dell'Inspector] oppure {scena: punto, at: [x, y]}; ogni scritta resta finché preme Avanti ▶ */
+async function scritte(g, lista){ for(const [t, mira] of lista){ if(!vivo(g)) return false; spegniFrecce(); fase(t);
+    if(Array.isArray(mira)) mira.forEach(k => freccia(k, true));
+    else if(mira && mira.scena){ const d = $('#dtxt'), tx = d ? d.innerHTML : t; didasc(''); await nota(tx, mira.scena, g, {at:mira.at}); }
+    await aspettaAvanti(g); }
+  spegniFrecce(); return vivo(g); }
+async function scriviInput(inp, testo, g){ inp.value = ''; for(let i = 1; i <= testo.length && vivo(g); i++){ inp.value = testo.slice(0, i); await pausa(200, g); } }
+/* la riga k diventa una casella da scrivere: illuminata, ▶ Play spento finché è vuota o il numero non è valido; accetta anche la virgola (0,05) */
+function aspettaNumero(k, max, g){ return new Promise(r => { const riga = document.querySelector(RS(k)), v = riga.querySelector('.v'), pl = $('#play');
+  const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'v vin area-invita'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.maxLength = 5; inp.setAttribute('aria-label', riga.querySelector('span').textContent); v.replaceWith(inp);
+  const msg = document.createElement('div'); msg.className = 'msg-casella'; msg.setAttribute('role', 'status'); riga.after(msg);
+  const num = () => { const t = inp.value.trim().replace(',', '.'); if(!t) return null; if(!/^\d+(\.\d{1,2})?$/.test(t)) return NaN; const n = parseFloat(t); return n <= max ? n : NaN; };
+  const spegni = () => { pl.disabled = true; pl.classList.remove('pulsa'); };
+  const agg = () => { const n = num(); if(n === null){ msg.textContent = ''; spegni(); } else if(Number.isNaN(n)){ msg.textContent = 'Scrivi un numero da 0 a ' + max; spegni(); } else { msg.textContent = ''; pl.disabled = false; pl.classList.add('pulsa'); } };
+  inp.addEventListener('input', agg); spegni(); freccia(RS(k), true);
+  pl.onclick = () => { const n = num(); if(pl.disabled || n === null || Number.isNaN(n)) return; spegni(); inp.disabled = true; inp.classList.remove('area-invita'); msg.textContent = ''; spegniFrecce(); r(n); };
+  const t = setInterval(() => { if(!vivo(g)){ clearInterval(t); r(null); } }, 200); pl.addEventListener('click', () => clearInterval(t), {once:true});
+  try { inp.focus({preventScroll:true}); } catch(e){} }); }
+/* nomi propri di Unity: corsivo blu (utente 26/11/2026) */
+const NOMI_PROPRI = ['Spawn Manager (Script)', 'Player Controller (Script)', 'Move Forward (Script)', 'Detect Collisions (Script)', 'Olio (Physics Material)', 'Gomma (Physics Material)', 'None (Physics Material)', 'Physics Material', 'Projectile Prefab', 'Animal Prefabs', 'Dynamic Friction', 'Static Friction', 'Provides Contacts', 'Is Trigger', 'Is Kinematic', 'Use Gravity', 'Box Collider', 'Mesh Renderer', 'Rigidbody', 'Transform', 'Inspector', 'Hierarchy', 'Project', 'Prefabs', 'Prefab', 'Player', 'PlayerController', 'MoveForward', 'Move Forward', 'SpawnManager', 'DetectCollisions', 'DestroyOutOfBounds', 'OnTriggerEnter', 'Instantiate', 'Destroy', 'Random.Range', 'Length', 'Position', 'Rotation', 'Scale', 'Speed', 'X Range', 'xRange', 'Fire Action', 'Move Action', 'Spawn Action', 'Material', 'Olio', 'Gomma', 'Cartone', 'Food_Pizza_01', 'Animal_Cow_Brown', 'Animal_Horse_Brown', 'Dog_Beagle_01', 'Mass', 'Size', 'Center'];
+const NP_RE = new RegExp('(?<![\\w])(' + NOMI_PROPRI.slice().sort((a, b) => b.length - a.length).map(n => n.replace(/[()]/g, '\\$&')).join('|') + ')(?![\\w])', 'g');
+function nomiPropri(radice){
+  const w = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('i,.np,svg,.ispettore,.pannello,.codice,h1,script,style') ? NodeFilter.FILTER_REJECT : (NP_RE.lastIndex = 0, NP_RE.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)});
+  const lista = []; while(w.nextNode()) lista.push(w.currentNode);
+  lista.forEach(n => { NP_RE.lastIndex = 0; const sp = document.createElement('span'); sp.innerHTML = n.nodeValue.replace(NP_RE, '<i class="np">$1</i>'); n.replaceWith(...sp.childNodes); }); }
+const applicaNomi = () => ['#intro', '#desc', '#note', '#domanda', '#didasc', '#esito', '#scelte', '#ordine'].forEach(k => { const e = $(k); if(e) nomiPropri(e); });
+new MutationObserver(applicaNomi).observe(document.body, {childList:true, subtree:true, characterData:true});
+
+/* domande con scena che parte da sola: parte solo dopo il clic su ▶ Play (utente 26/11/2026) */
+let PLAY_ATTESA = null, PLAY_VAI = null, PLAY_RICHIESTO = false;
+const daiPlay = g => { PLAY_RICHIESTO = true; return PLAY_ATTESA || Promise.resolve(); };
+const dopoPlay = (g, f) => { daiPlay(g).then(() => { if(vivo(g)) f(); }); };
+
+/* ---------- risposte ---------- */
+let SEQ = [], passo = 0, punti = 0, sbagliate = 0;
+/* l'area dove si clicca la risposta (Inspector, Hierarchy, Project) pulsa finché il ragazzo non clicca (utente 26/11/2026, U5) */
+/* brillano solo i riquadri da cliccare, mai tutta la finestra che li contiene (utente 30/11/2026, domanda 3: "Non illuminare tutto l'ispectro, altrimenti non vedo che tu mi stai illuminando anche crollo, box collider, mesh renderer e transform") */
+const accendiArea = on => { document.querySelectorAll('.ispettore, .pannello').forEach(z => z.classList.remove('area-invita'));
+  document.querySelectorAll('.ispettore button.r, .pannello button.voce').forEach(b => b.classList.toggle('area-invita', on && !b.disabled)); };
+function chiudiDomanda(x, ok, why, giusta){
+  document.querySelectorAll('#scelte button, button.r, button.voce, button.pezzo').forEach(b => b.disabled = true);
+  accendiArea(false); document.querySelectorAll('.preso').forEach(e => e.classList.remove('preso'));
+  if(TEL()) setTimeout(() => $('#esito').scrollIntoView({block:'center', behavior:'smooth'}), 60);   /* telefono: si vede subito il riscontro */
+  if(ok){ if(!x.ripetuta && !x.sbagliata) punti++; if(x.riscontroDopo){ x.esitoDopo = why; scriviEsito(true, ''); } else scriviEsito(true, why); dopoGiusta(x); return; }
+  x.sbagliata = true; sbagliate++;
+  const gw = (giusta.why || '').replace(/^Giusto[.:!]?\s*/, '');
+  scriviEsito(false, why + '\n' + (giusta.frase || 'La risposta giusta è «' + giusta.t + '». ') + (gw ? gw.charAt(0).toUpperCase() + gw.slice(1) : ''));
+  /* dopo un errore la figura mostra la risposta giusta, come dice la scritta (utente 27/11/2026) */
+  GEN++; const g = GEN; segnale(true); const fineAnim = (x.dopo ? Promise.resolve().then(() => x.dopo(g)) : Promise.resolve()).catch(e => console.error(e)).then(() => { if(vivo(g)) segnale(false); });
+  if(giusta.b){ giusta.b.classList.add('giusta'); const cs = giusta.b.querySelector('.casella'); if(cs) cs.classList.toggle('on', !x.toglie); }
+  /* la domanda sbagliata torna una volta sola, alla fine (utente 28/11/2026) */
+  if(!x.ripetuta && !SEQ.slice(passo + 1).some(y => y.id === x.id)) SEQ.push(Object.assign({}, x, {ripetuta:true, sbagliata:false}));
+  Promise.all([fineAnim, new Promise(r => setTimeout(r, 3000))]).then(() => { if(SEQ[passo] === x) mostraAvanti(); }); }
+async function dopoGiusta(x){ GEN++; const g = GEN; segnale(true); try { if(x.dopo) await x.dopo(g); } catch(e){ console.error(e); } if(vivo(g)){ segnale(false); mostraAvanti(); } }
+function mostraAvanti(){ const a = $('#avanti'); a.hidden = false; a.textContent = passo < SEQ.length - 1 ? 'Avanti ▶' : 'Fine ✔'; if(TEL() && $('#esito').textContent) $('#esito').scrollIntoView({block:'start', behavior:'smooth'}); else { a.scrollIntoView({block:'nearest', behavior:'smooth'}); [350, 1100].forEach(ms => setTimeout(() => { if(a.hidden) return; const r = a.getBoundingClientRect(); if(r.bottom > innerHeight - 10) scrollBy({top: r.bottom - innerHeight + 18, behavior:'instant'}); }, ms)); } }
+/* scelte a pulsanti: s = [[testo, giusta, perché]] */
+function scelte(x){ const lista = mescola(x.s); const giusta = {};
+  lista.forEach(([t, ok, why]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = t; if(ok){ giusta.t = t.replace(/<[^>]+>/g, ''); giusta.why = why; giusta.b = b; }
+    b.onclick = () => { b.classList.add(ok ? 'giusta' : 'sbagliata'); chiudiDomanda(x, ok, why, giusta); };
+    $('#scelte').appendChild(b); }); }
+/* righe o riquadri dell'Inspector cliccabili: m = {k: [giusta, perché, testo]}; x.toglie = la risposta toglie la spunta */
+function righeCliccabili(x, m){ const giusta = {};
+  document.querySelectorAll('#ins button.r').forEach(b => { const [ok, why, t] = m[b.dataset.k]; if(ok){ giusta.t = t; giusta.why = why; giusta.b = b; }
+    b.onclick = () => { b.classList.add(ok ? 'giusta' : 'sbagliata'); const c = b.querySelector('.casella'); if(c) c.classList.toggle('on', !x.toglie); chiudiDomanda(x, ok, why, giusta); }; }); }
+function adatta(){ document.querySelectorAll('.codice .l').forEach(l => { let f = 26; l.style.fontSize = f + 'px';
+  while(l.scrollWidth > l.clientWidth && f > 9){ f -= 1; l.style.fontSize = f + 'px'; } }); }
+window.addEventListener('resize', adatta);
+
+/* ---------- pezzi della Palestra di Unity 2 · Il contadino ---------- */
+/* il prato in 3D (utente 9/12/2026: «se mi fai la Z e la X ortogonale deve essere 3D»): proiezione obliqua, X verso destra, Y verso l'alto, Z verso il fondo; le cose stanno in piedi sul prato, non sono viste dall'alto */
+const KZ = 2.2;
+const PX = (x, z) => 320 + 15 * x + KZ * (z || 0), PZ = z => 198 - 6.2 * z;
+const metti = (g, x, z) => { g._x = x; g._z = z; g.setAttribute('transform', `translate(${PX(x, z)} ${PZ(z)})`); const sv = g.ownerSVGElement, a = sv && sv.querySelector('#assi3d'); if(a && sv.lastChild !== a) sv.appendChild(a); };
+function testoSvg(s, x, y, t, ancora){ const e = el('text', {x, y, 'text-anchor':ancora || 'middle', 'font-size':TEL() ? 19 : 17, 'font-weight':700, fill:'#2C2C2C', stroke:'#fff', 'stroke-width':4, 'paint-order':'stroke'}, s); e.textContent = t; return e; }
+const pt3 = (x, z) => PX(x, z) + ',' + PZ(z);
+function pavimento(s, x){ const p = el('polygon', {points:[[x - 2.7, -2], [x + 2.7, -2], [x + 2.7, 27], [x - 2.7, 27]].map(([a, b]) => pt3(a, b)).join(' '), fill:'#B9BDB0', 'fill-opacity':.8, stroke:'#6E7C6D', 'stroke-width':2}); s.insertBefore(p, s.querySelector('#assi3d')); return p; }
+function scatola(s, x, z, w, h){ const g = el('g', {}, s), x0 = PX(x, z) - w / 2, y0 = PZ(z) - h, dx = KZ * 2.5, dy = -6.2 * 2.5, c = {fill:'none', stroke:'#2E8B57', 'stroke-width':3};
+  el('rect', Object.assign({x:x0 + dx, y:y0 + dy, width:w, height:h}, c), g);
+  [[0, 0], [w, 0], [0, h], [w, h]].forEach(([a, b]) => el('line', Object.assign({x1:x0 + a, y1:y0 + b, x2:x0 + a + dx, y2:y0 + b + dy}, c), g));
+  el('rect', Object.assign({x:x0, y:y0, width:w, height:h}, c), g); return g; }
+function nuovaScena(o){ o = o || {}; const s = unity({h:240});
+  el('rect', {x:0, y:0, width:640, height:240, fill:'#CFE6F5'}, s);
+  el('polygon', {points:[[-15.5, -6], [15.5, -6], [15.5, 31], [-15.5, 31]].map(([a, b]) => pt3(a, b)).join(' '), fill:'#8BB36A', stroke:'#2C2C2C', 'stroke-width':2}, s);
+  if(o.bordo) [-10, 10].forEach(x => { el('line', {x1:PX(x, -6), y1:PZ(-6), x2:PX(x, 31), y2:PZ(31), stroke:'#fff', 'stroke-width':3, 'stroke-dasharray':'9 6'}, s); testoSvg(s, PX(x, 27), PZ(27) - 8, 'bordo ' + x); });
+  /* i tre assi, dall'origine 0, 0, 0: X rosso, Y verde, Z blu, come nello Scene Gizmo di Unity */
+  const G = el('g', {id:'assi3d'}, s), O = [PX(0, 0), PZ(0)], asse = (nome, x2, y2, col) => { el('line', {'data-asse':nome, x1:O[0], y1:O[1], x2, y2, stroke:col, 'stroke-width':3.5}, G);
+    const a = Math.atan2(y2 - O[1], x2 - O[0]), p = (r, d) => (x2 - Math.cos(a + d) * r) + ',' + (y2 - Math.sin(a + d) * r);
+    el('polygon', {points:`${x2},${y2} ${p(12, .4)} ${p(12, -.4)}`, fill:col}, G); };
+  asse('x', PX(14.5, 0), PZ(0), '#C0392B'); asse('z', PX(0, 28), PZ(28), '#2C6FD6'); asse('y', O[0], O[1] - 96, '#2E8B3E');
+  testoSvg(G, PX(14.5, 0) + 14, PZ(0) + 6, 'X'); testoSvg(G, PX(0, 28) + 12, PZ(28) + 2, 'Z'); testoSvg(G, O[0] + 14, O[1] - 92, 'Y');
+  return {s}; }
+function contadino(s, x, z){ const g = el('g', {}, s);
+  el('ellipse', {cx:0, cy:1, rx:15, ry:4.5, fill:'#2C2C2C', 'fill-opacity':.3}, g);
+  el('rect', {x:-7, y:-32, width:14, height:31, rx:4, fill:'#4669C8', stroke:'#2C2C2C', 'stroke-width':2}, g);
+  el('circle', {cx:0, cy:-41, r:8, fill:'#F2C9A0', stroke:'#2C2C2C', 'stroke-width':1.5}, g);
+  el('ellipse', {cx:0, cy:-46, rx:13, ry:4, fill:'#E3B450', stroke:'#7A5A12', 'stroke-width':1.5}, g);
+  el('polygon', {points:'7,-32 12,-35.5 12,-4.5 7,-1', fill:'#2F4C9A', stroke:'#2C2C2C', 'stroke-width':1.5}, g);
+  el('polygon', {points:'-7,-32 -2,-35.5 12,-35.5 7,-32', fill:'#8FA8EA', stroke:'#2C2C2C', 'stroke-width':1.5}, g);
+  etichetta(g, -56, -40, '<i>Player</i>', -12, -34); metti(g, x, z); return g; }
+const ANI = {cow:{c:'#FFFFFF', w:36, g:10, h2:24, h:'#EDEDED'}, horse:{c:'#8B5A2B', w:40, g:18, h2:24, h:'#74461F'}, dog:{c:'#D9A864', w:22, g:7, h2:13, h:'#C08A3A'}};
+function animale(s, tipo, x, z, nome, su){ const g = el('g', {}, s), gi = el('g', {}, g), T = ANI[tipo]; g._in = gi; g._T = T;
+  const ln = {stroke:'#2C2C2C', 'stroke-width':2}, top = -T.g - T.h2;
+  el('ellipse', {cx:0, cy:1, rx:T.w * .6, ry:4.5, fill:'#2C2C2C', 'fill-opacity':.3}, gi);
+  [-T.w * .33, T.w * .33].forEach(px => el('rect', Object.assign({x:px - 3, y:-T.g, width:6, height:T.g + 1, fill:T.h}, ln), gi));
+  el('rect', Object.assign({x:-T.w / 2, y:top, width:T.w, height:T.h2, rx:7, fill:T.c}, ln), gi);
+  el('rect', Object.assign({x:-T.w / 2 - 10, y:top - 5, width:14, height:Math.round(T.h2 * .6), rx:4, fill:T.c}, ln), gi);
+  { const x0 = -T.w / 2, y0 = top, w = T.w, h = T.h2;
+    el('polygon', {points:`${x0 + 7},${y0} ${x0 + 12},${y0 - 3.5} ${x0 + w + 5 - 7},${y0 - 3.5} ${x0 + w - 7},${y0}`, fill:T.c, stroke:'#2C2C2C', 'stroke-width':1.5}, gi);
+    el('polygon', {points:`${x0 + w},${y0 + 7} ${x0 + w + 5},${y0 + 3.5} ${x0 + w + 5},${y0 + h - 10.5} ${x0 + w},${y0 + h - 7}`, fill:T.h, stroke:'#2C2C2C', 'stroke-width':1.5}, gi); }
+  el('line', {x1:-T.w / 2 + T.w, y1:top + 5, x2:T.w / 2 + 7, y2:top + 15, stroke:'#2C2C2C', 'stroke-width':3, 'stroke-linecap':'round'}, gi);
+  if(tipo === 'dog'){ el('rect', {x:-T.w / 2 - 6, y:top - 8, width:5, height:8, rx:2, fill:'#7A4A12', stroke:'#2C2C2C', 'stroke-width':1.5}, gi); el('circle', {cx:-T.w / 2 - 8, cy:top + 3, r:2, fill:'#2C2C2C'}, gi); }
+  if(tipo === 'cow'){ el('circle', {cx:-5, cy:top + 8, r:5, fill:'#2C2C2C'}, gi); el('circle', {cx:9, cy:top + 15, r:4, fill:'#2C2C2C'}, gi); }
+  if(tipo === 'horse'){ el('rect', {x:-T.w / 2 + 2, y:top - 3, width:8, height:T.h2 * .7, fill:'#3B2410'}, gi); }
+  if(su) gi.setAttribute('transform', 'scale(-1 1)');
+  if(nome) etichetta(g, 0, top - 50, '<i>' + nome + '</i>', 0, top - 28);
+  metti(g, x, z); return g; }
+function cibo(s, x, z, nome){ const g = el('g', {}, s);
+  el('ellipse', {cx:0, cy:3, rx:19, ry:5.5, fill:'#2C2C2C', 'fill-opacity':.3}, g);
+  el('ellipse', {cx:0, cy:-1, rx:17, ry:8, fill:'#A0522D'}, g);
+  el('ellipse', {cx:0, cy:-5, rx:17, ry:8, fill:'#E8B04A', stroke:'#A0522D', 'stroke-width':2.5}, g);
+  [[-7, -7], [6, -8], [0, -3], [10, -3], [-10, -3]].forEach(([a, b]) => el('ellipse', {cx:a, cy:b, rx:3.4, ry:2.2, fill:'#C0392B'}, g));
+  if(nome) etichetta(g, 86, -20, '<i>' + nome + '</i>', 21, -7); metti(g, x, z); return g; }
+function tastoSpazio(s){ const g = el('g', {}, s); el('rect', {x:470, y:206, width:162, height:26, rx:6, fill:'#EDEDED', stroke:'#555', 'stroke-width':2}, g);
+  const t = el('text', {x:551, y:224, 'text-anchor':'middle', 'font-size':14, 'font-weight':700, fill:'#2C2C2C'}, g); t.textContent = 'barra spaziatrice'; g._r = g.firstChild; g._t = t;
+  g.premi = on => { g._r.setAttribute('fill', on ? '#3B7DDD' : '#EDEDED'); g._t.setAttribute('fill', on ? '#fff' : '#2C2C2C'); }; return g; }
+const va = (g, x1, z1, ms, gn, dopo) => { const x0 = g._x, z0 = g._z; return tween(ms, p => { const q = ease(p); metti(g, x0 + (x1 - x0) * q, z0 + (z1 - z0) * q); if(dopo) dopo(g._x, g._z); }, gn); };
+const lin = (g, x1, z1, ms, gn, dopo) => { const x0 = g._x, z0 = g._z; return tween(ms, p => { metti(g, x0 + (x1 - x0) * p, z0 + (z1 - z0) * p); if(dopo) dopo(g._x, g._z); }, gn); };
+const posX = x => riga('pos', {v: `${Math.round(x)}, 0, 0`});
+const svuota = (g, gn) => tween(350, p => g.setAttribute('opacity', 1 - p), gn).then(() => g.remove());
+
+/* Hierarchy e Inspector con le righe vere dei componenti */
+const H0 = ['Main Camera', 'Directional Light'];
+const TRP = (pos, rot, sca, clic) => ({h:'Transform', k:'tr', righe:[{k:'pos', n:'Position', v:pos, clic}, {k:'rot', n:'Rotation', v:rot || '0, 0, 0', clic}, {k:'sca', n:'Scale', v:sca || '1, 1, 1', clic}]});
+const PCS = o => { o = o || {}; const cl = k => !!(o.clic && o.clic.includes(k));
+  const r = [{k:'ma', n:'Move Action', v:'+', clic:cl('ma')}, {k:'mi', n:'Move Input', v:'X 0   Y 0', clic:cl('mi')}, {k:'spd', n:'Speed', v:'10', clic:cl('spd')}, {k:'xr', n:'X Range', v:String(o.xr || 10), clic:cl('xr')}];
+  if(o.lancio){ r.push({k:'pp', n:'Projectile Prefab', v:o.pp || 'None (Game Object)', obj:true, clic:cl('pp')}); r.push({k:'fa', n:'Fire Action', v:'+', clic:cl('fa')}); }
+  return {h:'Player Controller (Script)', k:'pc', righe:r}; };
+const MFS = (v, clic, clicRiga) => ({h:'Move Forward (Script)', k:'mf', clic, righe:[{k:'spd', n:'Speed', v:String(v), clic:clicRiga}]});
+const BCK = (on, clic) => ({h:'Box Collider', k:'bc', spunta:true, on:true, righe:[{k:'trig', n:'Is Trigger', spunta:true, on:!!on, clic}, {k:'prov', n:'Provides Contacts', spunta:true, on:false, clic}, {k:'mat', n:'Material', v:'None (Physics Material)', obj:true, clic}, {k:'cen', n:'Center', v:'0, 16, 0', clic}, {k:'siz', n:'Size', v:'11, 33, 48', clic}]});
+const BCF = (on, clic) => ({h:'Box Collider', k:'bc', spunta:true, on:true, righe:[{k:'trig', n:'Is Trigger', spunta:true, on:!!on, clic}, {k:'prov', n:'Provides Contacts', spunta:true, on:false, clic}, {k:'mat', n:'Material', v:'None (Physics Material)', obj:true, clic}, {k:'cen', n:'Center', v:'0, 0, 0', clic}, {k:'siz', n:'Size', v:'1, 1, 1', clic}]});
+const RBD = (grav, clic) => ({h:'Rigidbody', k:'rb', righe:[{k:'mass', n:'Mass', v:'1'}, {k:'ld', n:'Linear Damping', v:'0'}, {k:'ad', n:'Angular Damping', v:'0.05'}, {k:'grav', n:'Use Gravity', spunta:true, on:!!grav, clic}, {k:'kin', n:'Is Kinematic', spunta:true, on:false, clic}, {k:'int', n:'Interpolate', v:'None'}, {k:'cd', n:'Collision Detection', v:'Discrete'}]});
+const DCS = {h:'Detect Collisions (Script)', k:'dc'};
+const ISPP = (pos, o) => isp('Player', [TRP(pos), PCS(o)]);
+const HP = H0.concat(['Player']);
+const SC1 = x => { const o = nuovaScena({bordo:true}); o.f = contadino(o.s, x, 0); return o; };
+/* Physics Material uno sotto l'altro nello stesso Inspector */
+function ispPM(lista){ let h = '<div class="ispettore"><div class="tit">Inspector</div>';
+  lista.forEach(([n, d]) => { const k = n.toLowerCase(); h += `<div class="comp" data-c="m-${k}"><div class="h r" data-k="m-${k}"><span>${n} (Physics Material)</span></div><div class="r" data-k="dyn-${k}"><span>Dynamic Friction</span><span class="v">${d}</span></div><div class="r" data-k="sta-${k}"><span>Static Friction</span><span class="v">${d}</span></div></div>`; });
+  $('#ins').innerHTML = h + '</div>'; }
+
+/* codice sotto le finestre: una riga alla volta, mai a capo */
+const kw = t => `<span class="kw">${t}</span>`, ty = t => `<span class="ty">${t}</span>`;
+function codice(righe){ $('#cod').innerHTML = '<div class="codice" id="codb">' + righe.map((r, i) => `<div class="l" id="cl${i}"><span class="rn"></span><span class="t">${r}</span></div>`).join('') + '</div>'; adatta(); }
+const evidCodice = quali => document.querySelectorAll('#codb .l').forEach((l, i) => l.classList.toggle('evid-c', quali.includes(i)));
+/* il computer legge dall'alto verso il basso: ogni riga si sottolinea piano, con il suo numero, circa 2 secondi a riga (utente 30/11/2026) */
+async function leggi(g){ const ls = [...document.querySelectorAll('#codb .l')]; let n = 0;
+  for(const l of ls){ if(!vivo(g)) return; const t = l.querySelector('.t'), r = l.querySelector('.rn'); if(!t.textContent.trim()) continue; n++; r.textContent = n;
+    await tween(1800, p => { t.style.backgroundSize = (p * 100) + '% 4px'; }, g); await pausa(250, g); } }
+/* un caso diverso si apre con un titolo che si vede (utente 29/11 e 1/12/2026) */
+async function casoDiverso(g, frase){ togliFrecce();
+  if(!$('#titCaso')) $('#vis').insertAdjacentHTML('afterbegin', '<div class="titolo-caso luce" id="titCaso"><span>Adesso vediamo un caso diverso</span><svg class="freccia-titolo" id="frTit" width="70" height="30" viewBox="0 0 70 30" aria-hidden="true"><path d="M66 15 H18" stroke="#CC1BA8" stroke-width="7" stroke-linecap="round"/><path d="M4 15 L22 3 L22 27 Z" fill="#CC1BA8"/></svg></div>');
+  fase(frase); await aspettaAvanti(g); if(!vivo(g)) return false;
+  const t = $('#titCaso'); if(t) t.classList.remove('luce'); const f = $('#frTit'); if(f) f.remove(); fase(''); return true; }
+/* il Prefab del Project trascinato nella riga k dell'Inspector: dal vuoto tra le due colonne, davanti alla riga */
+const viaRigaK = k => (A, B) => { const gx = gapX(), R = rett(RS(k)); return [[A.x + A.w - 6, A.y + A.h / 2], [gx, A.y + A.h / 2], [gx, R.y + R.h - 2], [B.x + B.w - 18, R.y + R.h - 2], [B.x + B.w - 18, B.y + B.h - 1]]; };
+function vociCliccabili(x, m){ const giusta = {};
+  document.querySelectorAll('#hier button.voce').forEach(b => { const [ok, why, t] = m[b.dataset.k]; if(ok){ giusta.t = t; giusta.why = why; giusta.b = b; }
+    b.onclick = () => { b.classList.add(ok ? 'giusta' : 'sbagliata'); chiudiDomanda(x, ok, why, giusta); }; }); }
+/* le copie del cibo: righe «Food_Pizza_01(Clone)» nella Hierarchy */
+function copie(o, n){ o.cl = o.cl || []; return o.cl; }
+const hierCopie = (o, base) => hier(base.concat((o.cl || []).map(c => ({k:c.k, n:'Food_Pizza_01(Clone)'}))));
+
+const HC = H0.concat(['Player', 'Animal_Cow_Brown']);
+const SCV = (cibox) => { const o = nuovaScena(); o.f = contadino(o.s, -6, 0); o.a = animale(o.s, 'cow', -6, 15, 'Animal_Cow_Brown');
+  o.bc = scatola(o.s, -6, 15, 44, 44);
+  o.c = cibo(o.s, -6, 5, null); return o; };
+const ISPC = (trig, clic, rb) => isp('Animal_Cow_Brown', [TRP('-6, 0, 15', '0, 180, 0'), BCK(trig, clic), DCS]);
+const entra = async (o, g) => { await lin(o.c, -6, 11, 1300, g); if(!vivo(g)) return; await lin(o.c, -6, 14, 450, g); if(!vivo(g)) return; svuota(o.a, g); svuota(o.c, g); o.bc.setAttribute('opacity', 0); await pausa(500, g); };
+const stop = async (o, g) => { await lin(o.c, -6, 10.2, 1500, g); };
+const SPAWN = {ap:['Animal Prefabs', '▾'], size:['Size', '3']};
+const S = [
+ {tipo:'anim', sez:'Animazione 7 · Le copie escono dal prato',
+  desc:['Il contadino lancia il cibo: a ogni pressione nasce una copia.', 'Le copie vanno via, verso il fondo, oltre il prato.', 'Nella <i>Hierarchy</i> ogni copia ha la sua riga.'],
+  prepara(){ this.o = nuovaScena(); this.o.f = contadino(this.o.s, 0, 0); this.o.k = tastoSpazio(this.o.s); this.o.cl = []; hier(HP); sel('Player'); isp('Player', [TRP('0, 0, 0'), PCS({lancio:true, pp:'Food_Pizza_01'})]); },
+  async gira(g){ const o = this.o;
+    const lancia = async (n, distruggi) => { for(let i = 1; i <= n; i++){ if(!vivo(g)) return; o.k.premi(true); const k = 'c' + (o.cl.length + 1); o.cl.push({k}); hierCopie(o, HP); const c = cibo(o.s, 0, 0);
+        lin(c, 0, 30, 2000, g).then(() => { if(!vivo(g)) return; c.remove(); if(distruggi){ o.cl = o.cl.filter(q => q.k !== k); hierCopie(o, HP); } }); await pausa(500, g); o.k.premi(false); await pausa(600, g); } };
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    fase('Se premi quattro volte la barra spaziatrice, nascono quattro copie.'); await lancia(4, false); await pausa(1800, g); if(!vivo(g)) return;
+    if(!await scritte(g, [['Le copie sono uscite dal prato, ma le loro righe sono ancora nella <i>Hierarchy</i>.', {scena:punto(PX(0, 30) - 18, PZ(30) - 18, 36, 28), at:[330, 90]}]])) return; play(false);
+    this.o.cl = []; hier(HP);
+    codice(['<span class="kw">private</span> <span class="ty">float</span> topBound = 30;', '<span class="kw">if</span> (transform.position.z &gt; topBound)', '{', '    <span class="ty">Destroy</span>(gameObject);', '}']);
+    proj(PROJ_PF); isp('Food_Pizza_01', [TRP('0, 0, 5', '0, 0, 0', '3, 3, 3'), MFS(40), {h:'Destroy Out Of Bounds (Script)', k:'dob'}], {asset:true});
+    if(!await casoDiverso(g, 'Questa volta il <i>Prefab</i> del cibo ha anche lo script <i>DestroyOutOfBounds</i>: lo vedi nel suo <i>Inspector</i> e il suo codice è scritto qui sotto. Attenzione: prima le copie non venivano cancellate.')) return;
+    fase('Nell\'<i>Inspector</i> del <i>Prefab</i> c\'è il riquadro <i>Destroy Out Of Bounds (Script)</i>: è lo script che cancella.'); freccia(RS('dob'), true); await aspettaAvanti(g); if(!vivo(g)) return; spegniFrecce();
+    fase('<i>Destroy</i> = «cancella». La seconda riga dice: se la <i>Z</i> è più grande di 30 (<i>topBound</i>), cioè se il cibo è uscito dal prato.'); evidCodice([1]); await indica('#cl1', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('La riga con <i>Destroy</i> cancella il cibo: <i>Destroy(gameObject)</i>.'); evidCodice([3]); await indica('#cl3', g); await aspettaAvanti(g); if(!vivo(g)) return; evidCodice([]);
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    fase('Se premi quattro volte la barra spaziatrice, nascono quattro copie.'); await lancia(4, true); await pausa(2400, g); if(!vivo(g)) return; play(false);
+    await scritte(g, [['Ogni copia sparisce appena arriva a z 30, anche dalla <i>Hierarchy</i>.', {scena:punto(PX(0, 30) - 18, PZ(30) - 18, 36, 28), at:[330, 90]}]]); }},
+ {tipo:'anim', sez:'Animazione 8 · Un animale a caso',
+  desc:['L\'oggetto vuoto <i>SpawnManager</i> ha il suo script.', 'Nella lista <i>Animal Prefabs</i> ci sono tre animali, numerati 0, 1 e 2.', 'Con il tasto S nasce un animale in fondo al prato.'],
+  prepara(){ this.o = nuovaScena(); this.o.f = contadino(this.o.s, 0, 0); hier(HP.concat(['SpawnManager'])); sel('SpawnManager');
+    isp('SpawnManager', [TRP('0, 0, 0'), {h:'Spawn Manager (Script)', k:'sm', righe:[{k:'ap', n:'Animal Prefabs', v:'▾'}, {k:'size', n:'Size', v:'3'}, {k:'e0', n:'Element 0', v:'Animal_Cow_Brown', obj:true}, {k:'e1', n:'Element 1', v:'Animal_Horse_Brown', obj:true}, {k:'e2', n:'Element 2', v:'Dog_Beagle_01', obj:true}, {k:'sa', n:'Spawn Action', v:'+'}]}]);
+    codice(['<span class="ty">Vector3</span> spawnPos = <span class="kw">new</span> <span class="ty">Vector3</span>(Random.Range(-spawnRangeX, spawnRangeX), 0, spawnPosZ);', '<span class="kw">int</span> animalIndex = Random.Range(0, animalPrefabs.Length);']); },
+  async gira(g){ const o = this.o;
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    const nasce = async (t, x, nome, testo) => { fase(testo); const a = animale(o.s, t, x, 20, nome, false); lin(a, x, 4, 5000, g); await pausa(2300, g); };
+    await nasce('cow', -14, null, 'Se premi il tasto S, nasce un animale in fondo al prato, in un punto a caso.'); await nasce('dog', 8, null, 'Se premi ancora S, ne nasce un altro, in un altro punto.'); await nasce('horse', 17, null, 'Se premi S una terza volta, nasce un terzo animale, ancora in un altro punto.'); if(!vivo(g)) return;
+    fase('<i>Random.Range</i> = «sceglie un numero a caso tra due numeri». La prima riga lo usa per la <i>x</i>, tra -20 e 20 (<i>spawnRangeX</i> è 20).'); evidCodice([0]); await indica('#cl0', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('Qui la <i>x</i> è stata -14, poi 8, poi 17: ogni volta un punto diverso.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('La seconda riga sceglie quale animale creare: un numero a caso tra 0 e <i>Length</i>, cioè la lunghezza della lista. Il numero 3 non esce.'); evidCodice([1]); await indica('#cl1', g); await aspettaAvanti(g); if(!vivo(g)) return; evidCodice([]);
+    if(!await scritte(g, [['La lista <i>Animal Prefabs</i> ha 3 animali, quindi <i>Length</i> è 3. I numeri possibili sono 0, 1 e 2.', [RS('size'), RS('e0'), RS('e1'), RS('e2')]]])) return; play(false); }},
+ {tipo:'q', id:1, sez:'Domanda 5', q:['La lista <i>Animal Prefabs</i> ha tre animali: il numero 0, il numero 1 e il numero 2.', 'Tuttavia noi vogliamo sapere quale animale nasce.', 'Come facciamo a prevederlo? Se <i>Random.Range</i> sceglie il numero 1, quale animale nasce? Guarda la lista nell\'<i>Inspector</i>.'],
+  prepara(g){ this.o = nuovaScena(); this.o.f = contadino(this.o.s, 0, 0); hier(HP.concat(['SpawnManager'])); sel('SpawnManager');
+    isp('SpawnManager', [TRP('0, 0, 0'), {h:'Spawn Manager (Script)', k:'sm', righe:[{k:'ap', n:'Animal Prefabs', v:'▾'}, {k:'size', n:'Size', v:'3'}, {k:'e0', n:'Element 0', v:'Animal_Cow_Brown', obj:true}, {k:'e1', n:'Element 1', v:'Animal_Horse_Brown', obj:true}, {k:'e2', n:'Element 2', v:'Dog_Beagle_01', obj:true}, {k:'sa', n:'Spawn Action', v:'+'}]}]); },
+  s:[['<i>Animal_Horse_Brown</i>, il cavallo', 1, 'Giusto: la lista comincia da 0, quindi il numero 1 è la riga <i>Element 1</i>, il cavallo.'], ['<i>Animal_Cow_Brown</i>, la mucca', 0, 'No: la mucca è <i>Element 0</i>, il numero 0.'], ['<i>Dog_Beagle_01</i>, il cane', 0, 'No: il cane è <i>Element 2</i>, il numero 2.']],
+  async dopo(g){ capt(this, 'Il numero 1 è la riga <i>Element 1</i>: <i>Animal_Horse_Brown</i>.'); freccia(RS('e1'), true); await pausa(900, g); if(!vivo(g)) return; const a = animale(this.o.s, 'horse', 8, 20, null, false); await lin(a, 8, 8, 2200, g); if(vivo(g)) spegniFrecce(); }},
+ {tipo:'anim', sez:'Animazione 9 · Is Trigger',
+  desc:['Qui il cibo sta per colpire la mucca <i>Animal_Cow_Brown</i>. Il contadino e il cibo stanno a x -6, davanti alla mucca, così il cibo la colpisce. Nel tuo gioco il cibo parte da dove sta il contadino.', 'La mucca ha un <i>Box Collider</i>, il riquadro verde: la forma che dice dove si tocca.', 'La mucca ha anche lo script <i>DetectCollisions</i>. Il cibo ha un <i>Rigidbody</i>.'],
+  prepara(){ this.o = SCV(); hier(HC); sel('Animal_Cow_Brown'); ISPC(false); },
+  async gira(g){ const o = this.o;
+    if(!await scritte(g, [['Adesso la casella <i>Is Trigger</i> del <i>Box Collider</i> è spenta: è vuota.', [RS('trig')]]])) return;
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    fase('Se premi la barra spaziatrice, il cibo vola verso la mucca.'); await stop(o, g); if(!vivo(g)) return; play(false);
+    if(!await scritte(g, [['Il <i>Box Collider</i> è solido, come un muro: il cibo lo urta e non entra nella mucca.', {scena:punto(PX(-6, 15) - 24, PZ(15) - 58, 54, 66), at:[520, 36]}]])) return;
+    o.c.remove(); o.c = cibo(o.s, -6, 5, null); o.bc.setAttribute('opacity', 1); ISPC(true); freccia(RS('trig'), true);
+    if(!await casoDiverso(g, 'Adesso la casella <i>Is Trigger</i> è spuntata: dentro c\'è un segno ✓.')) return; spegniFrecce();
+    codice(['<span class="kw">void</span> OnTriggerEnter(<span class="ty">Collider</span> other)', '{', '    <span class="ty">Destroy</span>(gameObject);', '    <span class="ty">Destroy</span>(other.gameObject);', '}']);
+    fase('<i>OnTriggerEnter</i> = «quando entra»: parte quando il cibo entra nel <i>Box Collider</i> della mucca.'); evidCodice([0]); await indica('#cl0', g); await aspettaAvanti(g); if(!vivo(g)) return;
+    fase('<i>Destroy(gameObject)</i> cancella la mucca, perché lo script è nella mucca. <i>Destroy(other.gameObject)</i> cancella l\'altro oggetto, cioè il cibo.'); evidCodice([2, 3]); await indica('#cl2', g); await aspettaAvanti(g); if(!vivo(g)) return; evidCodice([]);
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    fase('Se premi la barra spaziatrice, il cibo vola verso la mucca.'); await entra(o, g); if(!vivo(g)) return; play(false);
+    await scritte(g, [['Il cibo è entrato nel <i>Box Collider</i>: è partito <i>OnTriggerEnter</i> e sono spariti tutti e due.', [RS('trig')]]]); }},
+ {tipo:'q', id:2, sez:'Domanda 6', q:['Il cibo sbatte contro la mucca e si ferma.', 'Tuttavia noi vogliamo che il cibo entri nella mucca e faccia partire <i>OnTriggerEnter</i>.', 'Come facciamo? Quale riga del <i>Box Collider</i> clicchiamo?'],
+  prepara(g){ this.o = SCV(); this.o.c.remove(); this.o.c = cibo(this.o.s, -6, 10.2, null); hier(HC); sel('Animal_Cow_Brown'); ISPC(false, true);
+    righeCliccabili(this, {trig:[1, 'Giusto: con <i>Is Trigger</i> spuntata il cibo entra nella mucca e parte <i>OnTriggerEnter</i>.', 'Is Trigger'], prov:[0, 'No: <i>Provides Contacts</i> non fa passare il cibo.', 'Provides Contacts'], mat:[0, 'No: <i>Material</i> cambia l\'attrito, non fa passare il cibo.', 'Material'], cen:[0, 'No: <i>Center</i> sposta il riquadro verde, ma il cibo ci sbatte ancora contro.', 'Center'], siz:[0, 'No: <i>Size</i> cambia la grandezza del riquadro verde, ma il cibo ci sbatte ancora contro.', 'Size']}); },
+  async dopo(g){ capt(this, 'La casella <i>Is Trigger</i> adesso è spuntata.'); riga('trig', {on:true}); freccia(RS('trig'), true); await pausa(1200, g); if(!vivo(g)) return; spegniFrecce();
+    capt(this, 'Il cibo entra nella mucca: sono spariti tutti e due.'); await entra(this.o, g); }},
+ {tipo:'anim', sez:'Animazione 10 · Il Rigidbody',
+  desc:['Il cibo e la mucca hanno tutti e due un <i>Box Collider</i>.', 'La casella <i>Is Trigger</i> della mucca è spuntata.', 'In questo caso il cibo non ha un <i>Rigidbody</i>.'],
+  prepara(){ this.o = SCV(); hier(H0.concat(['Player', 'Animal_Cow_Brown', 'Food_Pizza_01'])); sel('Food_Pizza_01'); isp('Food_Pizza_01', [TRP('-6, 0, 5', '0, 0, 0', '3, 3, 3'), BCF(false), MFS(40)]); },
+  async gira(g){ const o = this.o;
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    fase('Se premi la barra spaziatrice, il cibo vola verso la mucca.'); await lin(o.c, -6, 22, 2200, g); if(!vivo(g)) return; play(false);
+    if(!await scritte(g, [['Il cibo ha attraversato la mucca, ma non è successo niente: la mucca è ancora lì.', {scena:punto(PX(-6, 15) - 24, PZ(15) - 58, 54, 66), at:[520, 36]}], ['Senza <i>Rigidbody</i>, lo script non si accorge che il cibo ha toccato la mucca.', {scena:punto(PX(-6, 15) - 24, PZ(15) - 58, 54, 66), at:[520, 36]}]])) return;
+    o.c.remove(); o.c = cibo(o.s, -6, 5, null); isp('Food_Pizza_01', [TRP('-6, 0, 5', '0, 0, 0', '3, 3, 3'), BCF(false), RBD(false), MFS(40)]);
+    if(!await casoDiverso(g, 'Adesso il cibo ha anche il <i>Rigidbody</i>.')) return;
+    if(!await scritte(g, [['<i>Rigidbody</i> = la fisica di Unity: con lui lo script si accorge dei tocchi.', [RS('mass')]], ['La casella <i>Use Gravity</i> è spenta: è vuota. Il cibo non cade a terra e vola dritto.', [RS('grav')]]])) return;
+    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+    fase('Se premi la barra spaziatrice, il cibo vola verso la mucca.'); await entra(o, g); if(!vivo(g)) return; play(false);
+    await scritte(g, [['Con il <i>Rigidbody</i> lo script si è accorto del tocco: sono spariti tutti e due.', [RS('mass')]]]); }},
+ {tipo:'q', id:3, sez:'Domanda 7', q:['Il cibo passa dentro la mucca, che ha <i>Is Trigger</i> spuntata. Lo script <i>DetectCollisions</i> non parte.', 'Tuttavia noi vogliamo che lo script parta.', 'Come facciamo? Quale componente aggiungiamo al cibo?'],
+  prepara(g){ this.o = SCV(); hier(H0.concat(['Player', 'Animal_Cow_Brown', 'Food_Pizza_01'])); sel('Food_Pizza_01'); isp('Food_Pizza_01', [TRP('-6, 0, 5', '0, 0, 0', '3, 3, 3'), BCF(false), MFS(40)]); },
+  s:[['<i>Rigidbody</i>', 1, 'Giusto: senza <i>Rigidbody</i> lo script non si accorge dei tocchi.'], ['<i>Box Collider</i>', 0, 'No: il cibo ha già un <i>Box Collider</i>, e lo script non parte lo stesso.'], ['<i>Move Forward</i>', 0, 'No: il cibo ha già <i>Move Forward</i>, che lo fa andare avanti. Lo script non parte lo stesso.']],
+  async dopo(g){ capt(this, 'Aggiungiamo il <i>Rigidbody</i> al cibo.'); isp('Food_Pizza_01', [TRP('-6, 0, 5', '0, 0, 0', '3, 3, 3'), BCF(false), RBD(false), MFS(40)]); freccia(RS('mass'), true); await pausa(1300, g); if(!vivo(g)) return; spegniFrecce();
+    capt(this, 'Il cibo entra nella mucca: ora lo script si accorge del tocco.'); await entra(this.o, g); }},
+  {tipo:'anim', sez:'Animazione 11 · Physics Material',
+   desc:['Un <i>Physics Material</i> è un materiale della fisica: dice quanto una superficie frena le cose. Si mette nella riga <i>Material</i> del <i>Box Collider</i>.', 'Qui ci sono tre pavimenti uguali. Cambia solo il <i>Physics Material</i>: <i>Olio</i> frena 0, <i>Cartone</i> frena 0.45, <i>Gomma</i> frena 1.'],
+   prepara(){ this.o = nuovaScena(); const s = this.o.s; [[-12, 'Olio'], [0, 'Cartone'], [12, 'Gomma']].forEach(([x, n]) => { pavimento(s, x); etichetta(s, PX(x, -2), 230, '<i>' + n + '</i>', PX(x, -1), 208); });
+     this.o.c1 = cibo(s, -12, 2, null); this.o.c2 = cibo(s, 0, 2, null); this.o.c3 = cibo(s, 12, 2, null); hier(H0.concat(['Pavimento Olio', 'Pavimento Cartone', 'Pavimento Gomma'])); proj([{k:'Olio', tipo:'fis'}, {k:'Cartone', tipo:'fis'}, {k:'Gomma', tipo:'fis'}]); ispPM([['Olio', '0'], ['Cartone', '0.45'], ['Gomma', '1']]); },
+   async gira(g){ const o = this.o;
+     fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; play(true);
+     fase('I tre cibi partono con la stessa spinta. Più il pavimento frena, meno strada fanno.'); const A = lin(o.c1, -12, 28, 3000, g); const B = tween(2300, p => metti(o.c2, 0, 2 + 14 * (1 - (1 - p) * (1 - p))), g); const C = tween(1700, p => metti(o.c3, 12, 2 + 5 * (1 - (1 - p) * (1 - p))), g); await Promise.all([A, B, C]); if(!vivo(g)) return; play(false);
+     await scritte(g, [['Con <i>Olio</i> sia <i>Dynamic Friction</i> sia <i>Static Friction</i> sono 0: niente frena il cibo, che scivola fino in fondo.', [RS('dyn-olio'), RS('sta-olio')]], ['Con <i>Cartone</i> sono 0.45: il pavimento frena un po’, e il cibo si ferma a metà strada.', [RS('dyn-cartone'), RS('sta-cartone')]], ['Con <i>Gomma</i> sono 1: il pavimento frena molto il cibo, che si ferma presto.', [RS('dyn-gomma'), RS('sta-gomma')]]]); }},
+ {tipo:'q', id:4, sez:'Domanda 8', q:['Il cibo scivola sul pavimento con <i>Gomma</i> e si ferma presto.', 'Tuttavia noi vogliamo che scivoli lontano, fino in fondo.', 'Come facciamo? Quale <i>Physics Material</i> mettiamo nella riga <i>Material</i> del pavimento?'],
+  prepara(g){ this.o = nuovaScena(); const s = this.o.s; pavimento(s, 0); etichetta(s, PX(0, 27) - 90, 24, '<i>Gomma</i>', PX(-1.4, 24), 50); this.o.c = cibo(s, 0, 7, null);
+    hier(H0.concat(['Pavimento'])); proj([{k:'Olio', tipo:'fis'}, {k:'Gomma', tipo:'fis'}, {k:'Cartone', tipo:'fis'}]); sel('Pavimento'); isp('Pavimento', [TRP('0, 0, 15'), BCF(false)]); riga('mat', {v:'Gomma (Physics Material)'}); },
+  s:[['<i>Olio</i>', 1, 'Giusto: <i>Olio</i> non frena il cibo, che scivola fino in fondo.'], ['<i>Gomma</i>', 0, 'No: è quello che c\'è già, e il cibo si ferma presto.'], ['<i>Cartone</i>', 0, 'No: <i>Cartone</i> frena ancora il cibo, un po’.']],
+  async dopo(g){ capt(this, 'Mettiamo <i>Olio</i> nella riga <i>Material</i>: il pavimento non frena più.'); riga('mat', {v:'Olio (Physics Material)'}); freccia(RS('mat'), true); await pausa(1200, g); if(!vivo(g)) return; spegniFrecce();
+    capt(this, 'Il cibo scivola fino in fondo.'); metti(this.o.c, 0, 2); await lin(this.o.c, 0, 28, 3000, g); }}
+];
+
+
+S.filter(x => x.tipo === 'q').forEach((x, i) => x.n = i + 5); const NQ = S.filter(x => x.tipo === 'q' || x.tipo === 'prova').length;
+
+/* ---------- motore ---------- */
+/* telefono: scritta, domanda e risposte subito sotto la scena, sopra le finestre (revisore 29/11/2026) */
+function posizionaTel(){ const c = document.querySelector('.c-sc'); if(!TEL() || !c) return; const d = $('#didasc'); if(d) c.appendChild(d);
+  if($('#domanda').innerHTML){ c.appendChild($('#domanda')); c.appendChild($('#scelte')); } }
+function rimettiTel(){ const es = $('#esito'); es.before($('#domanda')); es.before($('#scelte')); }
+function pulisci(){ GEN++; rimettiTel(); segnale(false); if(PLAY_VAI) PLAY_VAI(); ['#sez', '#intro', '#desc', '#note', '#vis', '#domanda', '#scelte'].forEach(k => $(k).innerHTML = ''); scriviEsito(true, '');
+  ['#avanti', '#rivedi'].forEach(k => { $(k).hidden = true; $(k).disabled = false; }); ['#btnPerche', '#btnContinua'].forEach(k => { const e = $(k); if(e) e.remove(); });
+  togliFrecce(); document.querySelectorAll('.fantasma').forEach(e => e.remove()); }
+async function avviaAnim(x, g){ try { await x.gira(g); } catch(e){ console.error(e); } if(!vivo(g)) return;
+  $('#rivedi').hidden = false; mostraAvanti();
+  if(x.perche){ const b = document.createElement('button'); b.type = 'button'; b.id = 'btnPerche'; b.className = 'btn btn-aiuto btn-perche'; b.innerHTML = x.perche.bottone; $('#tasti').insertBefore(b, $('#avanti'));
+    b.onclick = () => { b.remove(); x.perche.mostra.call(x, g); }; } }
+function mostra(){
+  pulisci(); window.scrollTo(0, 0); const g = GEN;
+  if(passo >= SEQ.length) return fine();
+  const x = SEQ[passo]; $('#sez').textContent = x.sez;
+  /* numero su ogni schermata, anche le animazioni (utente 2/12/2026: "Se tu su Unity mi mettessi il numero degli esercizi, io potrei anche dirti quale esercizio precisamente è") */
+  const NUM = `Esercizio ${passo + 1} di ${SEQ.length}` + (x.ripetuta ? ' · di nuovo' : '');
+  if(x.tipo === 'anim'){ $('#conta').textContent = NUM;
+    $('#desc').innerHTML = x.desc ? x.desc.map(r => '<div>' + r + '</div>').join('') : '';
+    $('#note').innerHTML = x.lista ? '<div class="note-tit">Note</div>' + teoria(x.lista) : '';
+    x.prepara(); posizionaTel(); avviaAnim(x, g);
+    $('#rivedi').onclick = () => { GEN++; const gg = GEN; $('#rivedi').hidden = true; $('#avanti').hidden = true; ['#btnPerche', '#btnContinua'].forEach(k => { const e = $(k); if(e) e.remove(); }); togliFrecce(); x.prepara(); posizionaTel(); avviaAnim(x, gg); };
+    return; }
+  $('#conta').textContent = NUM;
+  $('#domanda').innerHTML = x.q.map((t, i) => '<p>' + (i === 0 && x.tipo === 'q' ? x.n + '. ' : '') + t + '</p>').join('') + (x.tel ? '<p class="solo-tel">Sul telefono: tocca l\'oggetto, poi tocca il posto.</p>' : '');
+  PLAY_ATTESA = new Promise(r => PLAY_VAI = r); PLAY_RICHIESTO = false;
+  if(x.prepara) x.prepara(g);
+  if(x.s) scelte(x);
+  posizionaTel();
+  const pl = $('#play');
+  if(PLAY_RICHIESTO && pl){ const bloccati = [...document.querySelectorAll('#scelte button, button.r, button.voce')]; bloccati.forEach(b => { b.disabled = true; b.classList.add('bloccata'); }); didasc('Premi ▶ Play.');
+    pl.disabled = false; pl.classList.add('pulsa'); pl.onclick = () => { pl.disabled = true; pl.classList.remove('pulsa'); didasc('Guarda cosa succede.'); PLAY_VAI();
+      /* risposte e riquadro acceso solo a scena finita (controllore delle figure 28/11/2026) */
+      const t0 = Date.now(), dopoScena = () => { if(!vivo(g)) return; if(Date.now() - t0 < 600 || pl.classList.contains('acceso')) return setTimeout(dopoScena, 200);
+        bloccati.forEach(b => { b.disabled = false; b.classList.remove('bloccata'); }); accendiArea(true); }; setTimeout(dopoScena, 200); }; }
+  else { PLAY_VAI(); accendiArea(true); }
+}
+function fine(){ $('#conta').textContent = ''; $('#sez').textContent = '';
+  $('#intro').innerHTML = `<div class="finale"><div class="grande">Bravissimo!</div><p style="font-size:22px">Hai terminato l'esercizio.</p><div style="margin:18px auto 0;max-width:560px;border:4px solid #FFC300;border-radius:12px;background:#FFF8DC;padding:16px 20px"><div style="font-size:30px;font-weight:800">🙋 Chiama l'insegnante</div></div></div>`; }
+$('#avanti').onclick = () => { passo++; mostra(); };
+let confRic = null; const rb = $('#ricomincia');
+$('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? Tocca ancora'; confRic = setTimeout(() => { rb.textContent = '↺ Ricomincia'; confRic = null; }, 3000); return; } clearTimeout(confRic); confRic = null; rb.textContent = '↺ Ricomincia'; SEQ = S.map(x => Object.assign({}, x)); passo = 0; punti = 0; mostra(); };
+SEQ = S.map(x => Object.assign({}, x));
+mostra();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script id="navigazione-unica">
+/* NAVIGAZIONE UNICA ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
+   python tools/stile-unico-esercizi.py (utente 24/11/2026, 6A: "Come si fa a ritornare indietro? Voglio ripartire da capo nella 6A, non c'è modo.").
+   Due pulsanti piccoli in alto a destra, staccati come il contatore: «◀ Indietro» (la schermata prima) e «↺ Ricomincia» (dall'inizio). */
+(function(){
+  /* l'aspetto dei pulsanti sta nello stile unico (regola 13 di stile-unico-esercizi.css) */
+  const box=document.createElement('div'); box.className='nav-unica'; box.setAttribute('aria-label','Navigazione');
+  const ind=document.createElement('button'); ind.type='button'; ind.textContent='◀ Indietro';
+  const ric=document.createElement('button'); ric.type='button'; ric.textContent='↺ Ricomincia';
+  box.append(ind,ric); document.body.appendChild(box);
+  /* «◀ Indietro» = il passo visto subito prima, uno alla volta, nell'ordine in cui il ragazzo li ha visti (motore in indietro-esercizi.js, in cima
+     alla pagina; utente 30/11/2026: "Il tasto indietro non funziona, non rispetta tutti i passaggi fatti, fa dei salti aleatori"). Prima tornava al livello
+     prima (vai(attuale-1)) o alla schermata prima della lista (passo-1): saltava tutti i passi dell'animazione e le domande del livello. */
+  const I=()=>window.EC_IND||null;
+  const aggiorna=()=>{ ind.disabled = I() ? !I().puo() : history.length<=1 };
+  ind.onclick=()=>{ if(I()){ if(I().puo())I().indietro() } else history.back(); aggiorna() };
+  if(I())I().cambia=aggiorna;
+  /* due tocchi: il primo chiede conferma, così un tocco per sbaglio non fa perdere l'esercizio (revisione bambino 24/11/2026) */
+  const dueTocchi=b=>{ let pronto=null; const scritta=b.textContent;
+    return e=>{ if(e){ e.preventDefault(); e.stopImmediatePropagation() }
+      if(!pronto){ b.textContent='↺ Sicuro? Tocca ancora'; pronto=setTimeout(()=>{b.textContent=scritta;pronto=null},3000); return }
+      try{ location.reload() }catch(_){ location.href=location.href } } };
+  ric.onclick=dueTocchi(ric);
+  /* «Ricomincia» della pagina, se c'è già, fa la stessa cosa: si tiene uno solo, e ricomincia da capo anche la lista dei passi di Indietro */
+  const suo=document.getElementById('ricomincia');
+  /* e «◀ Indietro» va accanto al suo, non sopra (pagine Unity: Ricomincia nella testata) */
+  if(suo){ ric.hidden=true; ind.className='nav-dentro'; suo.parentElement.insertBefore(ind,suo); box.hidden=true; suo.onclick=null; suo.addEventListener('click',dueTocchi(suo),true) }
+  const sc=document.getElementById('scena');
+  new MutationObserver(aggiorna).observe(sc||document.querySelector('main')||document.body,{childList:true,subtree:!sc});
+  aggiorna();
+})();
+/* scelta cliccata: bordo giallo fermo (regola 19 dello stile unico; utente 24/11/2026, 7A) */
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.scelte button,#scelte button,.tipi button,.opzioni button');if(!b)return;
+  var c=b.parentElement;c.querySelectorAll('button.cliccata').forEach(function(x){x.classList.remove('cliccata')});b.classList.add('cliccata')},true);
+/* BOTTONE UNICO, due gradini (utente 27/11/2026, dopo la U4: "parti con l'illuminazione che c'era prima… l'illuminazione diventa più imponente… dopo magari 10 secondi").
+   Niente più scheda scura né mano (utente 28/11/2026: "la manina che oscura tutto, eccetera, quella la leviamo. Levalo da tutti gli esercizi, sia di Unity che di Roblox").
+   Bottone unico = un solo bottone acceso e visibile sullo schermo (esclusi «◀ Indietro», «↺ Ricomincia» e «Aiuto») e nessuna risposta da scegliere.
+   Il bottone unico prende la classe bottone-unico (illuminazione di prima); dopo FORTE_MS senza clic anche unico-forte (bagliore forte, regola 20 dello stile unico).
+   Il timer riparte a ogni nuovo bottone unico e a ogni clic su un bottone.
+   Bagliore forte dopo 20 secondi, Roblox e Unity (utente 30/11/2026, 5A «Chi brilla?» col tema scuro: "Perché il pulsante comincia a pulsare appunto da subito?
+   … comincia subito, poi diventa molto forte dopo 20 secondi. Invece qua subito parte fortissimo. Cambia le regole e mettela a tutti quanti").
+   Il conto riparte anche quando la pagina torna davanti (scheda cambiata o finestra ridotta): prima il tempo passato in un'altra scheda contava,
+   e al ritorno il bottone era già fortissimo. */
+(function(){
+  var FORTE_MS=20000;
+  var unico=null, dal=0, testo='';
+  /* RISPOSTE DA SCEGLIERE: dopo RISPOSTE_MS senza clic si illuminano tutte insieme, allo stesso modo, senza mano
+     (utente 28/11/2026: "forse dovresti far illuminare le risposte tutte quante… non la mettere in questo caso la mano, sennò potremmo
+     influenzare le risposte. Metti solamente dopo 15 secondi un segnale che si illumina." e "Questa è un'altra logica che va applicata un po' a tutto"). */
+  var RISPOSTE_MS=15000, firmaR='', dalR=0, accese=[];
+  function spegniRisposte(){ accese.forEach(function(x){ x.classList.remove('risposte-richiamo'); }); accese=[]; }
+  function giroRisposte(){
+    var acc=unico?[]:[].filter.call(document.querySelectorAll('button'),function(b){ return !b.disabled&&!b.classList.contains('aspetta-scrittura')&&!escluso(b)&&visibile(b); });
+    if(acc.length<2){ spegniRisposte(); firmaR=''; return; }
+    var f=acc.map(function(b){ return b.textContent; }).join('|');
+    if(f!==firmaR){ firmaR=f; dalR=Date.now(); spegniRisposte(); }
+    if(Date.now()-dalR>=RISPOSTE_MS){ spegniRisposte(); acc.forEach(function(b){ b.classList.add('risposte-richiamo'); }); accese=acc; }
+  }
+  function visibile(e){ if(!e.getClientRects().length)return false; var s=getComputedStyle(e); return s.visibility!=='hidden'&&s.display!=='none'&&e.closest('[hidden]')===null; }
+  /* esclusi anche i pallini dei livelli in alto (Roblox: «1 · A cosa serve», «2 · La funzione»…): servono a saltare, non sono la strada */
+  function escluso(b){ return !!(b.closest('.nav-unica')||b.closest('.livelli')||b.classList.contains('pallino')||b.classList.contains('nav-dentro')||b.id==='ricomincia'||b.classList.contains('btn-aiuto')||b.classList.contains('secondario')||/aiuto|ricomincia|indietro/i.test(b.textContent||'')); }
+  /* risposte che non sono bottoni (zone del disegno di Studio o di Unity da cliccare): qualunque cosa visibile con la manina del clic */
+  function zoneDaCliccare(){
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT), e;
+    while((e=w.nextNode())){
+      if(e.closest('button,.nav-unica,a,label,summary'))continue;
+      if(getComputedStyle(e).cursor==='pointer'&&visibile(e)){ var r=e.getBoundingClientRect(); if(r.width>4&&r.height>4)return true; }
+    }
+    return false;
+  }
+  function trova(){
+    var acc=[].filter.call(document.querySelectorAll('button'),function(b){ return !b.disabled&&!b.classList.contains('aspetta-scrittura')&&!escluso(b)&&visibile(b); });
+    if(acc.length!==1)return null;
+    /* l'ultima risposta rimasta accesa dopo gli errori resta una risposta: le risposte non pulsano mai (regola del bottone obbligato, utente 24/11/2026) */
+    var r=acc[0], pa=r.parentElement;
+    /* «stesso tipo» = stesse classi, tolte quelle di stato: un Avanti accanto alle risposte sbagliate resta un Avanti */
+    var tipo=function(x){ return [].filter.call(x.classList,function(c){ return !/^(errata|giusta|cliccata|bottone-unico|unico-forte|acceso|spenta|pulsa|invita)$/.test(c); }).sort().join(' '); };
+    if(r.closest('.scelte,#scelte,.tipi,.opzioni,.risposte')||(pa&&[].some.call(pa.children,function(x){ return x!==r&&x.tagName==='BUTTON'&&x.classList.contains('errata')&&tipo(x)===tipo(r); })))return null;
+    /* una casella da scrivere, un menu o un pezzo da trascinare è una risposta da dare: niente bottone unico */
+    var altre=[].some.call(document.querySelectorAll('input:not([type=hidden]),select,textarea,[draggable=true],[contenteditable=true]'),function(e){ return !e.disabled&&visibile(e)&&!e.closest('.nav-unica'); });
+    return (altre||zoneDaCliccare())?null:acc[0];
+  }
+  /* PRIMA SI SCRIVE, POI SI CONTROLLA: «Controlla» resta spento (grigio, fermo) finché nel suo riquadro c'è una casella da scrivere ancora vuota;
+     si accende solo dopo che il ragazzo ha scritto (utente 29/11/2026, 5B: "devono brillare solamente i passi obbligati, ma qua non c'è un passo obbligato,
+     perché bisogna prima scrivere" · "Deve cominciare a illuminarsi solamente dopo che ha scritto il testo"). Roblox e Unity, tutti gli esercizi. */
+  function casellaVuota(b){
+    for(var c=b.parentElement;c&&c!==document.documentElement;c=c.parentElement){
+      var ii=[].filter.call(c.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]),textarea'),function(e){ return !e.disabled&&!e.readOnly&&visibile(e)&&!e.closest('.nav-unica'); });
+      if(ii.length)return ii.some(function(e){ return !e.value.trim(); });
+      if(c.classList&&(c.classList.contains('giro')||c.classList.contains('domanda-box')))return false;
+    }
+    return false;
+  }
+  function giroScrittura(){
+    [].forEach.call(document.querySelectorAll('button'),function(b){
+      var aspetta=!b.disabled&&!escluso(b)&&/^\s*(controlla|verifica)\b/i.test(b.textContent||'')&&casellaVuota(b);
+      b.classList.toggle('aspetta-scrittura',aspetta);
+      if(aspetta)b.setAttribute('aria-disabled','true'); else if(b.getAttribute('aria-disabled')==='true')b.removeAttribute('aria-disabled');
+    });
+  }
+  function giro(){
+    var b=trova();
+    if(unico&&unico!==b){ unico.classList.remove('bottone-unico','unico-forte'); }
+    if(b!==unico||(b&&b.textContent!==testo)){ unico=b; testo=b?b.textContent:''; dal=Date.now(); }
+    if(!b)return;
+    b.classList.add('bottone-unico');
+    /* il bottone si ingrandisce pulsando: vicino al bordo dello schermo cresce verso l'interno, così non esce dalla pagina */
+    var rb=b.getBoundingClientRect(); b.style.transformOrigin = rb.left<30 ? 'left center' : (innerWidth-rb.right<30 ? 'right center' : '');
+    b.classList.toggle('unico-forte', Date.now()-dal>=FORTE_MS);
+  }
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('button')){ dal=Date.now(); dalR=Date.now(); spegniRisposte(); if(unico)unico.classList.remove('unico-forte'); } },true);
+  document.addEventListener('input',giroScrittura,true);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ dal=Date.now(); dalR=Date.now(); spegniRisposte(); if(unico)unico.classList.remove('unico-forte'); } });
+  setInterval(function(){ giroScrittura(); giro(); giroRisposte(); },250); giroScrittura(); giro();
+})();
+</script><!-- /navigazione-unica -->
+</body></html>

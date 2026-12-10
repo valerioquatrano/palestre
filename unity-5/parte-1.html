@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="it"><head>
+<meta charset="utf-8">
+<script id="indietro-unico">
+/* INDIETRO PASSO PER PASSO - non modificare dentro le pagine: si cambia solo qui e si rimette con python tools/stile-unico-esercizi.py.
+   Utente 30/11/2026: "Il tasto indietro non funziona, non rispetta tutti i passaggi fatti, fa dei salti aleatori. Questo va risolto in tutti
+   gli esercizi di Unity e di Roblox."
+   Perché saltava: «◀ Indietro» tornava al LIVELLO prima (Roblox: vai(attuale-1)) o alla schermata prima della lista (Unity: passo-1), mai al
+   passo dell'animazione o alla domanda vista subito prima; dopo un salto con i pallini in alto finiva in un livello che il ragazzo non aveva visto.
+   Come funziona adesso: ogni clic (e ogni Invio in una casella, ogni trascinamento) del ragazzo si segna in ordine. Indietro toglie l'ultimo
+   passo che ha cambiato lo schermo, ricarica la pagina e rifà da solo, velocissimo e coperto, tutti i passi di prima, con le stesse
+   risposte mescolate (stesso seme) e le stesse caselle scritte: il ragazzo si ritrova esattamente sulla schermata vista prima.
+   Questo script sta in cima alla pagina (prima degli script dell'esercizio): mette il seme delle risposte mescolate e l'orologio che
+   durante la ripetizione fa passare subito le attese brevi (animazioni, 3 secondi dopo un errore); le attese oltre 12 secondi (bagliore dopo 15-20 s) restano vere. */
+(function(){
+  var KEY='ec-indietro:'+location.pathname, PRE='ec-indietro:', stato=null;
+  try{ var s=sessionStorage.getItem(KEY); if(s){ stato=JSON.parse(s); sessionStorage.removeItem(KEY); } }catch(e){}
+  try{ if(String(window.name).indexOf(PRE)===0){ var o=JSON.parse(window.name.slice(PRE.length)); if(!stato&&o&&o.k===KEY)stato=o; window.name=''; } }catch(e){}
+  /* risposte mescolate: stesso seme quando si rifanno i passi */
+  var seme=stato&&stato.seme?stato.seme:(Math.floor(Math.random()*2147483646)+1), a=seme>>>0;
+  Math.random=function(){ a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  /* orologio: normale, tranne durante la ripetizione */
+  var W=window, nS=W.setTimeout, nC=W.clearTimeout, nR=W.requestAnimationFrame, nCR=W.cancelAnimationFrame;
+  var nP=performance.now.bind(performance), nD=Date.now.bind(Date), off=0, rifo=!!(stato&&stato.passi&&stato.passi.length);
+  var coda=[], idv=1e9, seq=0, girati={}, LUNGO=12000;   /* attese fino a 12 s (animazioni lente, 6,4 s nella 7A) si fanno passare subito; il bagliore dopo 15-20 s resta vero */
+  var ora=function(){ return nP()+off; };
+  performance.now=ora; Date.now=function(){ return nD()+off; };
+  W.setTimeout=function(f,d){ d=+d||0; if(!rifo||d>LUNGO)return nS.apply(W,arguments);
+    var id=++idv; coda.push({id:id,t:ora()+d,s:++seq,f:f,a:[].slice.call(arguments,2)}); return id; };
+  W.clearTimeout=function(id){ if(id>=1e9){ if(girati[id]!==undefined){ nC(girati[id]); nCR(girati[id]); } coda=coda.filter(function(x){ return x.id!==id; }); } else nC(id); };
+  W.requestAnimationFrame=function(f){ if(!rifo)return nR(function(){ f(ora()); });
+    var id=++idv; coda.push({id:id,t:ora()+16,s:++seq,f:f,raf:1}); return id; };
+  W.cancelAnimationFrame=function(id){ if(id>=1e9)W.clearTimeout(id); else nCR(id); };
+  function corri(fino){
+    if(!coda.length)return false;
+    var m=0; for(var i=1;i<coda.length;i++){ if(coda[i].t<coda[m].t||(coda[i].t===coda[m].t&&coda[i].s<coda[m].s))m=i; }
+    if(fino!==undefined&&coda[m].t>fino)return false;
+    var x=coda.splice(m,1)[0], n=ora(); if(x.t>n)off+=x.t-n;
+    try{ if(x.raf)x.f(ora()); else if(typeof x.f==='function')x.f.apply(W,x.a); else (0,eval)(String(x.f)); }catch(e){ console.error(e); }
+    return true;
+  }
+  var mc=new MessageChannel(), dopo=null; mc.port1.onmessage=function(){ var f=dopo; dopo=null; if(f)f(); };
+  function poi(f){ dopo=f; mc.port2.postMessage(0); }
+  /* velo durante la ripetizione: sta su <html>, non tocca i figli di <body> */
+  var st=document.createElement('style'); st.textContent='html.ec-rifa::after{content:"";position:fixed;inset:0;z-index:2147483647;background:var(--ec-velo,Canvas);cursor:progress}';
+  (document.head||document.documentElement).appendChild(st);
+  if(rifo){ document.documentElement.classList.add('ec-rifa'); try{ document.documentElement.style.setProperty('--ec-velo',stato.velo||'Canvas'); }catch(e){} }
+
+  /* i passi del ragazzo */
+  var registro=[], ultimoT=null, ultimo=null, avvisa=function(){ if(api.cambia)try{ api.cambia(); }catch(e){} };
+  function percorso(el){ var p=[]; while(el&&el!==document.body&&el.parentElement){ p.unshift([].indexOf.call(el.parentElement.children,el)); el=el.parentElement; } return el===document.body?p:null; }
+  function daPercorso(p){ var e=document.body; for(var i=0;e&&i<p.length;i++)e=e.children[p[i]]; return e||null; }
+  function testo(e){ return (e.textContent||'').replace(/\s+/g,' ').trim().slice(0,80); }
+  function nostro(e){ return !e.closest||!!e.closest('.nav-unica,.nav-dentro,#ricomincia'); }
+  function valori(){ var v=[]; [].forEach.call(document.querySelectorAll('input,textarea,select'),function(e){ if(nostro(e)||e.type==='hidden')return; var p=percorso(e); if(p)v.push([p,(e.type==='checkbox'||e.type==='radio')?(e.checked?'✓':''):e.value,e.type==='checkbox'||e.type==='radio'?1:0]); }); return v; }
+  function cliccabile(e){ for(var x=e;x&&x!==document.body;x=x.parentElement){ if(/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY)$/.test(x.tagName)||x.onclick||x.hasAttribute('onclick')||x.getAttribute('role')==='button'||x.hasAttribute('tabindex'))return true; }
+    try{ return getComputedStyle(e).cursor==='pointer'; }catch(_){ return false; } }
+  function segna(k,el,extra){ if(rifo)return; var p=percorso(el); if(!p)return; var t=ora();
+    var r={k:k,p:p,tag:el.tagName,x:testo(el),g:Math.round(ultimoT===null?t-inizio:t-ultimoT),v:valori(),y:Math.round(W.scrollY||0),m:0};
+    if(extra)for(var q in extra)r[q]=extra[q];
+    ultimoT=t; registro.push(r); ultimo={r:r,at:nD()}; avvisa(); }
+  var inizio=ora(), salta=0, giu=null;
+  W.addEventListener('click',function(e){ if(!e.isTrusted||nostro(e.target)||e.target===document.body||e.target===document.documentElement)return;
+    if(nD()<salta)return; if(cliccabile(e.target))segna('c',e.target); },true);
+  W.addEventListener('keydown',function(e){ if(!e.isTrusted||nostro(e.target))return; var t=e.target, tasto=e.key;
+    if(tasto!=='Enter'&&tasto!==' ')return; if(/^(BUTTON|A|SUMMARY)$/.test(t.tagName))return;   /* sui bottoni Invio diventa un clic, già segnato */
+    if(tasto===' '&&/^(INPUT|TEXTAREA)$/.test(t.tagName))return; segna('k',t,{key:tasto}); },true);
+  /* scrivere in una casella che si controlla da sola mentre si scrive (2A: «Cambia Transparency in 0»): la scritta è un passo; le lettere di fila nella stessa casella sono un passo solo */
+  W.addEventListener('input',function(e){ var t=e.target; if(!e.isTrusted||rifo||nostro(t)||!('value' in t)||t.type==='checkbox'||t.type==='radio')return;
+    var p=percorso(t), u=registro[registro.length-1]; if(!p)return;
+    if(u&&u.k==='i'&&ultimo&&ultimo.r===u&&u.p.join()===p.join()){ u.val=t.value; ultimo.at=nD(); return; }
+    segna('i',t,{val:t.value}); },true);
+  /* trascinare: conta come un clic sul posto dove si lascia */
+  W.addEventListener('pointerdown',function(e){ giu=e.isTrusted&&!nostro(e.target)?{x:e.clientX,y:e.clientY,el:e.target}:null; },true);
+  W.addEventListener('pointerup',function(e){ var g=giu; giu=null; if(!g||Math.hypot(e.clientX-g.x,e.clientY-g.y)<=8)return;
+    var sotto=(document.elementsFromPoint?document.elementsFromPoint(e.clientX,e.clientY):[]).filter(function(x){ return x!==document.body&&x!==document.documentElement&&!g.el.contains(x)&&!(x.classList&&(x.classList.contains('fantasma')))&&getComputedStyle(x).pointerEvents!=='none'; })[0];
+    if(sotto&&!nostro(sotto)){ segna('c',sotto,{drag:1}); salta=nD()+300; } },true);
+  /* un passo conta per Indietro solo se ha cambiato lo schermo (righe, testi, cose che compaiono o si spengono) */
+  new MutationObserver(function(ms){ if(rifo||!ultimo||ultimo.r.m||nD()-ultimo.at>2500)return;
+    for(var i=0;i<ms.length;i++){ var m=ms[i], t=m.target.nodeType===1?m.target:m.target.parentElement;
+      if(t&&t.closest&&t.closest('.nav-unica'))continue;
+      if(m.type==='attributes'&&!/^(hidden|disabled)$/.test(m.attributeName))continue;
+      ultimo.r.m=1; avvisa(); return; } }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','disabled']});
+
+  function salva(o){ var j=JSON.stringify(o); try{ sessionStorage.setItem(KEY,j); }catch(e){} try{ window.name=PRE+j; }catch(e){} }
+  var api={
+    puo:function(){ return !rifo&&registro.some(function(r){ return r.m; }); },
+    passi:function(){ return registro.length; },
+    cambi:function(){ return registro.filter(function(r){ return r.m; }).length; },
+    pronto:function(){ return !rifo; },
+    registro:function(){ return registro.map(function(r){ return [r.k,r.tag,r.x.slice(0,20),r.g,r.m,r.val||r.key||'']; }); },
+    indietro:function(){ if(rifo)return; var r=registro.slice(); while(r.length&&!r[r.length-1].m)r.pop(); if(!r.length)return;
+      var via=r.pop(), velo='Canvas'; try{ velo=getComputedStyle(document.body).backgroundColor||'Canvas'; if(/rgba\(0, 0, 0, 0\)|transparent/.test(velo))velo=getComputedStyle(document.documentElement).backgroundColor; if(/rgba\(0, 0, 0, 0\)|transparent/.test(velo))velo='Canvas'; }catch(e){}
+      salva({k:KEY,seme:seme,passi:r,gFine:via.g,y:via.y,velo:velo});
+      try{ location.reload(); }catch(e){ location.href=location.href; } },
+    cambia:null
+  };
+  W.EC_IND=api;
+
+  /* la ripetizione: un passo alla volta, aspettando che la cosa da cliccare compaia com'era */
+  function rifai(){
+    var lista=stato.passi, i=0;
+    function pronta(r){ var e=daPercorso(r.p); if(!e||e.tagName!==r.tag||testo(e)!==r.x||e.disabled)return null;
+      if(!e.getClientRects().length)return null; var c=getComputedStyle(e); if(c.visibility==='hidden'||c.display==='none'||e.closest('[hidden]'))return null; return e; }
+    function finito(){ var g=Math.min(stato.gFine||0,LUNGO), fino=ora()+g;
+      (function giro(){ if(corri(fino))return poi(giro); if(ora()<fino)off+=fino-ora(); chiudi(); })(); }
+    function chiudi(){ rifo=false;
+      coda.splice(0).sort(function(x,y){ return x.t-y.t||x.s-y.s; }).forEach(function(x){ var d=Math.max(0,x.t-ora());
+        girati[x.id]=x.raf?nR(function(){ x.f(ora()); }):nS.apply(W,[x.f,d].concat(x.a||[])); });
+      document.documentElement.classList.remove('ec-rifa'); W.scrollTo(0,stato.y||0); avvisa(); }
+    function passo(){
+      if(i>=lista.length)return finito();
+      var r=lista[i], fino=ora()+Math.min(r.g||0,LUNGO), t0=nD();
+      (function avanza(){ if(corri(fino))return poi(avanza); if(ora()<fino)off+=fino-ora(); aspetta(); })();
+      function aspetta(){ var e=pronta(r);
+        if(e)return fai(e);
+        if(nD()-t0>6000){ console.warn('Indietro: passo '+(i+1)+' non ritrovato, mi fermo qui'); return chiudi(); }
+        if(corri())return poi(aspetta);
+        nS(aspetta,40); }
+      function fai(e){
+        if(r.k==='i'){ e.value=r.val; e.dispatchEvent(new Event('input',{bubbles:true})); registro.push(r); ultimoT=ora(); i++; return poi(passo); }
+        r.v.forEach(function(v){ var x=daPercorso(v[0]); if(!x||!('value' in x))return;
+          if(v[2]){ var c=v[1]==='✓'; if(x.checked!==c){ x.checked=c; x.dispatchEvent(new Event('change',{bubbles:true})); } }
+          else if(x.value!==v[1]){ x.value=v[1]; x.dispatchEvent(new Event('input',{bubbles:true})); x.dispatchEvent(new Event('change',{bubbles:true})); } });
+        if(r.k==='k')e.dispatchEvent(new KeyboardEvent('keydown',{key:r.key,bubbles:true,cancelable:true}));
+        else e.click();
+        registro.push(r); ultimoT=ora(); i++; poi(passo); }
+    }
+    passo();
+  }
+  if(rifo){ var via=function(){ nS(rifai,30); }; if(document.readyState==='complete')via(); else W.addEventListener('load',via); }
+})();
+</script><!-- /indietro-unico -->
+<title>Palestra di Unity 5 · parte 1 di 3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Esercizio online Unity U4, contenuto e domande approvati dall'utente il 22/11/2026; portato alle logiche della U5 il 28/11/2026
+   (utente 27/11/2026: "anche a quelli precedenti, ovviamente"). Copia di prima: salvati-28-11/esercizio-U4.html */
+:root{--giallo:#FFC300;--crema:#F4F5E4;--scuro:#2C2C2C;--verde:#6E7C6D;--chiaro:#F7F7F7;--ok:#2E8B57;--no:#C0392B;--bordo:#B9BDB0;--mono:Consolas,"Courier New",monospace;--font:"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{background:#fff}
+body{margin:0;color:var(--scuro);font-family:var(--font);padding:16px}
+.pag{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:22px;margin:0;border-bottom:3px solid var(--giallo);padding-bottom:4px}
+#conta{font-size:13px;color:var(--verde);white-space:nowrap}
+#ricomincia{font-size:14px;padding:4px 10px;border:1px solid var(--verde);border-radius:6px;background:transparent;color:inherit;cursor:pointer;margin-left:8px}
+#sez{font-size:26px;font-weight:800;color:var(--scuro);border-left:6px solid var(--giallo);padding-left:10px}
+#sez:empty{display:none}
+#intro:empty,#domanda:empty,#scelte:empty,#desc:empty,#note:empty{display:none}
+/* prima la descrizione, poi le note in fondo (utente 27/11/2026, U5) */
+#desc{font-size:19px;font-weight:700;line-height:1.45;margin:4px 0 12px}
+#desc div{margin:3px 0}
+#desc ul{margin:4px 0 0 4px;padding-left:22px}
+/* 3 righe e uno spazio, sempre (utente 27/11/2026) */
+#desc div:nth-child(3n+4),#note li:nth-child(3n+4){margin-top:16px}
+#note{margin-top:22px;opacity:.95}
+#note .note-tit{font-weight:800;font-size:15px;margin-bottom:2px}
+#note .teoria,#note .teoria li{font-size:15px!important}
+.teoria{background:#FFF8DC;border-left:5px solid var(--giallo);padding:10px 14px;font-size:19px;line-height:1.45;border-radius:0 6px 6px 0}
+.teoria ul{margin:0 0 0 20px;padding:0}
+.teoria li+li{margin-top:4px}
+#domanda{font-size:22px;font-weight:700;line-height:1.35}
+#domanda p{margin:0}
+#domanda p+p{margin-top:8px}
+#scelte{display:flex;gap:10px;flex-direction:column;align-items:flex-start}
+#scelte button{font-size:18px;padding:8px 16px;border:2px solid var(--scuro);border-radius:8px;background:var(--chiaro);color:var(--scuro);cursor:pointer;text-align:left}
+#scelte button.giusta{background:#c8f0d4!important;border-color:var(--ok)!important}
+#scelte button.sbagliata{background:#fbd5d0!important;border-color:var(--no)!important}
+#scelte button.sbagliata.cliccata{border-color:var(--no)!important;box-shadow:none!important}
+#scelte button.giusta.cliccata{border-color:var(--ok)!important;box-shadow:none!important}
+#scelte button.bloccata:disabled{background:#E6E6E6!important;border:2px solid #BDBDBD!important;color:#6b6b6b!important;opacity:1!important;cursor:default}
+#scelte button:disabled{cursor:default;color:var(--scuro)}
+button:focus-visible{outline:3px solid var(--giallo);outline-offset:2px}
+#esito{font-size:19px;min-height:28px;line-height:1.4;white-space:pre-line}
+#esito.ok{color:var(--ok)} #esito.no{color:var(--no)}
+.giusto-box{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0}
+.giusto-cerchio{width:76px;height:76px;border-radius:50%;background:#2E8B57;color:#fff;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:700}
+.giusto-t{font-size:26px;font-weight:800;color:#2E8B57}
+.giusto-p{font-size:19px;color:#2E8B57;text-align:center}
+.riga-btn{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font-size:18px;padding:9px 18px;border:2px solid transparent;border-radius:8px;font-weight:700;cursor:pointer}
+.btn-avanti,.primo{background:var(--giallo);color:var(--scuro)}
+.btn-aiuto{background:var(--chiaro);color:var(--scuro);border:2px solid var(--bordo)}
+.btn:disabled{cursor:default}
+/* «Tutto insieme»: quattro righe, ognuna con le sue due risposte */
+.sub{border-top:1px solid var(--bordo);padding-top:10px;display:flex;flex-direction:column;gap:6px;width:100%}
+.sub .q{font-size:19px;font-weight:700}
+.sub .es{font-size:17px;min-height:20px}
+.sub .es.ok{color:var(--ok)}.sub .es.no{color:var(--no)}
+.sc2{display:flex;gap:10px;flex-wrap:wrap}
+#scelte .sc2 button{font-size:18px}
+/* scena disegnata + Inspector */
+.lavoro{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.lavoro .sc{flex:1 1 400px;min-width:0}
+.lavoro .lato{flex:0 1 270px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.lato.vuoto{display:none}
+/* la riga da cliccare nell'Inspector non si ingrandisce (uscirebbe dal riquadro): bordo rosso che pulsa, come le voci della U5 */
+.ispettore button.r.bottone-unico:not(:disabled){animation:invita-voce 1.2s ease-in-out infinite!important;transform:none!important}
+@keyframes invita-voce{50%{box-shadow:inset 0 0 0 3px #C62828}}
+.et.sx{left:0;transform:none}.et.dx{left:auto;right:0;transform:none}
+.barra{display:flex;justify-content:center;background:#D6D6D6;border:1px solid #9a9a9a;border-bottom:0;border-radius:6px 6px 0 0;padding:4px}
+.play{font:700 16px var(--font);padding:3px 16px;border:1px solid #8a8a8a;border-radius:4px;background:#EDEDED;color:#2C2C2C}
+.play.acceso{background:#3B7DDD;color:#fff;border-color:#2b5fae}
+button.play{cursor:pointer}
+button.play:disabled{cursor:default;visibility:hidden}   /* o si clicca o non c'è (utente 30/11/2026): spento non si vede */
+button.play.acceso:disabled{color:#fff}
+button.play.pulsa:not(:disabled){background:#FFC300;border:2px solid #2C2C2C;color:#2C2C2C;font-size:18px;padding:5px 22px;animation:invita 1s ease-in-out infinite}
+#didasc{position:relative;z-index:52}
+.didasc{font-size:19px;font-weight:700;min-height:28px;line-height:1.35;margin-top:6px}
+/* nomi propri e codice dentro le frasi: corsivo blu (utente 26/11 e 27/11/2026) */
+.pannello i,.ispettore .tit i,.np,#intro i,#desc i,#note i,#domanda i,#didasc i,#esito i,#scelte i,.et i{font-style:italic;color:#1F5FB0}
+.ispettore{border:1px solid #9a9a9a;border-radius:6px;background:#C8C8C8;font-size:17px;color:#2C2C2C;overflow:hidden}
+.ispettore .tit{background:#A9A9A9;padding:4px 10px;font-weight:700;font-size:15px}
+.ispettore .h{background:#BDBDBD;padding:5px 10px;font-weight:700;border-top:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a}
+.ispettore .r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 10px;width:100%;border:2px solid transparent;background:transparent;font:inherit;color:inherit;text-align:left}
+.ispettore .h.r{justify-content:flex-start;background:#BDBDBD;font-weight:700;border-top:1px solid #9a9a9a;border-bottom:1px solid #9a9a9a}
+button.r{cursor:pointer;border:2px dashed #8a8a8a!important;margin:3px 0;border-radius:4px;background:#D9D9D9}
+button.r:disabled{cursor:default}
+.ispettore .r.evid{background:transparent;box-shadow:inset 0 0 0 3px #FFC300}  /* riga indicata con il bordo, senza riempirla: riga gialla e casella vuota sembrava «accesa» (controllore delle figure 28/11/2026) */
+.ispettore .v{background:#E9E9E9;border:1px solid #8a8a8a;border-radius:3px;min-width:64px;padding:0 6px;font-family:var(--mono);text-align:right}
+.ispettore .r.evid .v{border:2px solid var(--giallo);font-weight:700}
+.casella{width:18px;height:18px;flex:none;border:2px solid #555;border-radius:3px;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;line-height:1}
+.casella.on::after{content:"✓"}
+.pannello{border:1px solid #9a9a9a;border-radius:6px;background:#E2E2E2;font-size:17px;overflow:hidden}
+.pannello .tit{background:#A9A9A9;padding:4px 10px;font-weight:700;font-size:15px}
+.voce{display:block;width:100%;text-align:left;font:inherit;color:#2C2C2C;padding:3px 10px;border:2px solid transparent;background:transparent}
+.voce.evid{background:#FFF3B0;border-color:#FFC300}
+.voce.blu{color:#1F5FB0;font-weight:600}
+.cubetto{display:inline-block;width:13px;height:13px;background:#3B7DDD;border:1px solid #1F5FB0;margin-right:6px;vertical-align:-1px}
+/* l'area dove si clicca si illumina finché il ragazzo non clicca (utente 26/11/2026, U5) */
+.area-invita{animation:area-invita 1.2s ease-in-out infinite;border-color:#FFC300!important;box-shadow:0 0 0 4px #FFC300}
+@keyframes area-invita{0%,100%{box-shadow:0 0 0 4px #FFC300}50%{box-shadow:0 0 0 7px rgba(255,195,0,.95),0 0 20px 10px rgba(255,170,0,.8)}}
+@media (prefers-reduced-motion:reduce){.area-invita{animation:none;box-shadow:0 0 0 4px rgba(255,195,0,.8)}}
+/* freccia che lampeggia sul valore che cambia (utente 26/11/2026, U5) */
+.freccia-lamp{color:#C62828;font-weight:900;font-size:28px;line-height:1;margin-left:auto;margin-right:4px;animation:lampeggia .7s steps(1) infinite}
+.ispettore .h.r .freccia-lamp{margin-left:0;order:-1}
+.ispettore .v.lampeggia{animation:lampeggia-v .7s steps(1) infinite}
+.casella.lampeggia{animation:lampeggia-c .7s steps(1) infinite}
+@keyframes lampeggia-c{50%{box-shadow:0 0 0 4px #FFC300;border-color:#C62828}}
+@keyframes lampeggia{50%{opacity:.15}}
+@keyframes lampeggia-v{50%{box-shadow:inset 0 0 0 3px #FFC300}}  /* bordo, mai riempito: riempito sembrava una risposta scelta */
+@media (prefers-reduced-motion:reduce){.freccia-lamp,.ispettore .v.lampeggia,.casella.lampeggia{animation:none}}
+/* la scena: strada, personaggio, oggetti */
+.scena{position:relative;height:190px;border:1px solid #9a9a9a;border-radius:0 0 6px 6px;background:linear-gradient(#EAF4FF,#FFFFFF);overflow:hidden}
+.terra{position:absolute;left:0;right:0;bottom:0;height:16px;background:#8DBF5A;border-top:2px solid #5E8F35}
+.omino{position:absolute;bottom:16px;width:30px;height:64px}
+.omino .testa{position:absolute;left:3px;top:0;width:24px;height:24px;border-radius:50%;background:#4669C8}
+.omino .corpo{position:absolute;left:0;top:26px;width:30px;height:38px;border-radius:8px;background:#4669C8}
+.ogg{position:absolute;bottom:16px}
+.ogg.cubo{background:#C8C8C8;border:4px solid #28AA3C}
+.ogg.cubo.acceso{background:#FFE678}
+.ogg.muro{background:#967864;border:4px solid #28AA3C}
+.ogg.muro.trasp{background:transparent;border-style:dashed}
+.ogg.moneta{border:3px dashed #28AA3C}
+.ogg.moneta::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#F2C200;border:3px solid #B8860B}
+.ogg.moneta.presa::before{display:none}
+.ogg.moneta.presa{border-color:transparent}
+.ogg.moneta.presa .et{visibility:hidden}  /* moneta presa: sparisce anche il nome */
+.ogg.cassa{background:#C69C6D;border:3px solid #7A5634}
+.ogg.sasso{background:#8E8E8E;border:3px solid #555;border-radius:50%}
+.ogg.camion{background:#D84B3A;border:3px solid #8E2A1E;border-radius:8px 8px 4px 4px}
+.ogg.barile{background:#3C7DBF;border:3px solid #1F4F80;border-radius:6px}
+.ogg.palla{background:#E8553B;border:3px solid #9E2E1C;border-radius:50%}
+.ogg.muroM{background:#A9A9A9;border:3px solid #666}
+.et{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:6px;white-space:nowrap;font:700 15px var(--font);color:#2C2C2C;background:#fff;border:1px solid #9a9a9a;border-radius:4px;padding:1px 6px}
+.scia{position:absolute;height:0;border-top:3px dashed #2C2C2C;font:900 20px/0 var(--font);color:#2C2C2C;text-indent:-6px}
+.bum{position:absolute;bottom:92px;font-weight:800;color:#DC2828;font-size:22px;line-height:1;padding:3px 7px;background:#fff;border:2px solid #DC2828;border-radius:6px;z-index:5;display:none}
+.albero{position:absolute;bottom:16px;width:34px;height:64px;transform-origin:50% 100%}
+.albero .tronco{position:absolute;left:13px;bottom:0;width:8px;height:20px;background:#7A5634}
+.albero .chioma{position:absolute;left:0;bottom:16px;width:34px;height:48px;border-radius:50% 50% 45% 45%;background:#3E9B4F;border:2px solid #2A6E37}
+.nome-alb{position:absolute;bottom:0;height:16px;line-height:16px;width:60px;margin-left:-30px;text-align:center;font:italic 700 12px var(--font);color:#1F5FB0;white-space:nowrap;background:#fff;border-radius:4px}  /* blu su verde non si leggeva */
+/* le scatole delle variabili */
+.scatole{display:flex;gap:12px;flex-wrap:wrap}
+.scatola{border:3px solid #7A5634;border-radius:8px;background:#F3E3C8;padding:6px 12px 8px;min-width:120px;text-align:center}
+.scatola .tipo{font:700 15px var(--mono);color:#1F5FB0}
+.scatola .nome{font:700 17px var(--mono);color:#2C2C2C;border-bottom:2px dashed #7A5634;margin:2px 0 6px}
+.scatola .val{font:700 24px var(--mono);color:#2E7D32}
+.finale{text-align:center;padding:20px 0}
+.finale .grande{font-size:48px;font-weight:700;color:var(--ok)}
+@media (max-width:600px){.lavoro .lato{flex:1 1 100%}.didasc{font-size:17px}.teoria{font-size:17px}}
+</style>
+<style id="contrasto-temi">
+/* scritte leggibili nel tema chiaro e scuro, misurate (skill colori-leggibili, utente 30/11/2026: "Metti dei controlli, metti dei blocchi") */
+.tit i{color:#0B2E6F!important}
+</style>
+<style id="stile-unico">
+/* STILE UNICO ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
+   python tools/stile-unico-esercizi.py (utente 23/11/2026, 4A: "Tutti gli esercizi devono avere un unico font
+   e un'unica size per le diverse sezioni"). Valori presi dalla 2A, il modello approvato. */
+:root{--su-font:"Segoe UI",Arial,sans-serif;--su-mono:Consolas,"Courier New",monospace}
+body,h1,h2,h3,p,button,.lezione,.pallino,.traccia,.missione,.domanda p,#domanda,.esito,#esito,.conta,#conta,.esploratore,.espl,.ev-nota,.sim-stato{font-family:var(--su-font)!important}
+pre.codice,.codice pre,pre.codice input.casella,.codice input,code.in{font-family:var(--su-mono)!important}
+/* 1 titolo dell'esercizio */
+h1{font-size:22px!important}
+/* 2 riga «Esercizio online · Lezione» e pallini dei livelli */
+.lezione,.pallino{font-size:14px!important}
+/* 3 titolo del livello */
+.livello h2{font-size:20px!important}
+/* 4 traccia: il testo sopra e sotto il codice */
+.traccia,.missione,.righe,.lista,.ev-nota{font-size:19px!important;font-weight:400!important;line-height:1.45!important}
+/* 5 domanda */
+.domanda p,#domanda{font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+/* 5b tutto il testo della domanda (titolo, lista, frase, codice) uguale e sulla stessa riga
+   (utente 23/11/2026, 3A: "qua transparency vuol dire trasparenza, poi metti in minuscolo questa roba qua, poi dopo i pulsanti sono di nuovo giganti") */
+.domanda{display:block!important;font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+.domanda>*+*{margin-top:8px}
+.domanda ul,.domanda li,.domanda .punti{font-size:22px!important;font-weight:700!important;line-height:1.35!important}
+.domanda ul{margin:4px 0 20px;padding-left:28px} /* utente 23/11/2026, 3A: "Dare uno spazio… poi fai spazio, poi la moneta… sennò in un blocco di testo non si riesce a leggere" */
+.domanda code.in{display:inline!important;font-size:.95em!important}
+.domanda .conta{display:table!important;margin-left:auto!important}
+.domanda .scelte{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px}
+/* 6 risposte da cliccare: piccole e uguali in tutte le domande */
+.scelte button,#scelte button{font-size:18px!important;font-weight:400!important;padding:7px 14px!important;min-height:0!important}
+/* 7 riscontro dopo la risposta */
+.esito,#esito{font-size:19px!important;line-height:1.4!important}
+/* 8 codice */
+html body pre.codice,html body pre.codice.lungo,html body .codice pre{font-size:26px}  /* senza !important: il codice troppo lungo si rimpicciolisce da solo */
+html body pre.codice input.casella,html body .codice input{font-size:24px}
+/* 9 Esploratore */
+.esploratore li,.espl .r{font-size:18px!important}
+/* 10 pulsanti (Controlla, Aiuto, Avanti, Gioca) */
+button:not(.pallino),.btn{font-size:18px!important}
+/* 11 contatore «Domanda 1 di 1» */
+.conta,#conta{font-size:13px!important}
+/* telefono */
+@media (max-width:600px){
+  h1{font-size:19px!important}
+  .livello h2{font-size:17px!important}
+  .domanda p,#domanda,.domanda,.domanda ul,.domanda li,.domanda .punti{font-size:19px!important}
+  .traccia,.missione,.righe,.lista,.ev-nota,.esito,#esito{font-size:17px!important}
+  html body pre.codice,html body pre.codice.lungo,html body .codice pre{font-size:clamp(11px,3.9vw,19px)}
+  html body pre.codice input.casella,html body .codice input{font-size:clamp(11px,3.7vw,18px)}
+}
+
+/* 12 contrasto: il pulsante giallo resta giallo con testo scuro anche con il tema scuro
+   (utente 24/11/2026, 6A: "La scritta scura su sfondo scuro non funziona."; controllo: node tools/controlla-contrasto.mjs) */
+button.primo,button.primo.invita,.sim-tasti button.gioca,.sim-tasti button.gioca.invita{background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+/* 13 «◀ Indietro» e «↺ Ricomincia» piccoli in alto a destra (utente 24/11/2026, 6A: "Come si fa a ritornare indietro?") */
+.nav-unica{position:fixed;top:8px;right:8px;z-index:60;display:flex;gap:6px}
+.nav-unica button{font:400 14px "Segoe UI",Arial,sans-serif!important;padding:4px 10px!important;min-height:0!important;border-radius:999px;border:1.5px solid #D9DBC8;background:#FFFFFF;color:#2C2C2C;cursor:pointer}
+.nav-unica button:disabled{opacity:.35;cursor:default}
+.nav-unica button:focus-visible{outline:3px solid #6E7C6D;outline-offset:2px}
+/* 14 niente pulsante per saltare la domanda (utente 24/11/2026, 6A: "leva questo passadopo, leva questo passadopo, leva questo passadopo. Li confondiamo solamente.") */
+.barra-salta{display:none!important}
+/* 15 «◀ Indietro» accanto al «↺ Ricomincia» della pagina, stesso aspetto (pagine Unity) */
+.nav-dentro{font-size:14px;padding:4px 10px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer;margin-left:8px}.nav-dentro:disabled{opacity:.4;cursor:default}
+/* 16 SOLO i pulsanti gialli spenti (Guarda, Gioca, Avanti), le risposte restano come sono (utente 24/11/2026, 5A: "Ti ho chiesto solamente di quel cazzo di pulsante che dovevi cambiare, no tutto quanto."): grigio chiaro con scritta scura, si legge con tutti e due i temi (utente 24/11/2026, 5A, «▶ Guarda come legge» spento: "non si legge un cazzo qua" · "Non puoi mettere la scritta scura su sfondo scuro.") */
+button.primo:disabled,button.invita:disabled,.sim-tasti button:disabled{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;opacity:1!important;cursor:default}
+
+/* 17 il bottone da cliccare per andare avanti pulsa SEMPRE di giallo, anche se è l'unico (Inizia, Gioca, Salta su…, Avanti, Controlla); gli altri sono spenti, le risposte non pulsano (utente 24/11/2026, 7A: "Devi sempre indicare il bottone che devono cliccare… gioca, salta su asse 1, avanti, questi qua si devono sempre illuminare… in Roblox e in Unity, in tutte quante"; controllo: tools/controlla-frasi-esercizi.py) */
+button.primo:not(:disabled),button.avanti:not(:disabled),button.invita:not(:disabled){animation:invita 1.2s ease-in-out infinite}
+#avanti:not(:disabled),.btn-avanti:not(:disabled),.btn-prova:not(:disabled),.sim-tasti button.gioca:not(:disabled){animation:invita 1.2s ease-in-out infinite}
+@keyframes invita{50%{box-shadow:0 0 0 5px rgba(255,195,0,.9),0 0 12px 4px rgba(255,195,0,.45)}}  /* primo gradino LEGGERO, si vede ma non abbaglia; il bagliore forte (invita-forte) arriva solo dopo 10 secondi senza clic (utente 29/11/2026, 5B «Guarda come legge»: "è partito subito fortissimo… Quando deve partire il tasto a lampeggiare?"; prima: alone forte del 26/11 "manco si vede l'illuminazione") */
+@media (prefers-reduced-motion:reduce){button.primo:not(:disabled),button.avanti:not(:disabled),button.invita:not(:disabled),#avanti:not(:disabled),.btn-avanti:not(:disabled),.btn-prova:not(:disabled){animation:none;box-shadow:0 0 0 4px rgba(255,195,0,.6)}}
+
+/* 18 giallo pieno dei bottoni «invita» anche nel tema scuro; Aiuto spento (senza «invita») resta spento */
+button.invita:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+/* 19 la scelta cliccata ha sempre una piccola accensione: bordo giallo fermo (utente 24/11/2026, 7A); la mette navigazione-esercizi.js */
+.scelte button.cliccata,#scelte button.cliccata,.tipi button.cliccata,.opzioni button.cliccata{border-color:#FFC300!important;box-shadow:inset 0 0 0 1px #FFC300}
+/* 20 errori in rosso, mai giallo; giusto in verde (utente 24/11/2026: "Gli errori si scrivono in rosso… le cose giuste si fanno in verde") */
+.esito.aiuto{background:#FDECEA!important;color:#C0392B!important}
+/* 21 «Controlla» (.btn-prova) giallo pieno con scritta scura, anche nel tema scuro; spento: grigio (revisione 24/11/2026, 2A e U3A) */
+.btn-prova:not(:disabled){background:#FFC300!important;border-color:#FFC300!important;color:#2C2C2C!important}
+.btn-prova:disabled{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;opacity:1!important;cursor:default}
+
+/* 20 BOTTONE UNICO (un solo bottone e nessuna risposta da scegliere), due gradini: illuminazione di prima; dopo 10 secondi senza clic (Unity 15) bagliore forte (utente 27/11/2026); niente scheda scura né mano (utente 28/11/2026: "la manina che oscura tutto, eccetera, quella la leviamo"); le classi le mette la navigazione unica */
+.bottone-unico{animation:invita 1.2s ease-in-out infinite}
+button.bottone-unico.unico-forte:not(:disabled){animation:invita-forte .9s ease-in-out infinite!important;position:relative;z-index:5}
+@keyframes invita-forte{0%,100%{box-shadow:0 0 0 8px #FFC300,0 0 24px 10px rgba(255,130,0,.95);transform:scale(1.08)}50%{box-shadow:0 0 0 10px #FFC300,0 0 30px 12px rgba(255,140,0,.95);transform:scale(1.14)}}
+/* 24 · il bottone che brilla sta lontano dalle scritte: il bagliore forte non le copre mai (utente 30/11/2026, 9A: "se brilla molto forte, va a coprire le scritte sopra, quindi il pulsante deve stare un po' più lontano dalle scritte… è una regola universale") */
+:has(> button.bottone-unico) > button{margin-top:36px!important;margin-bottom:16px!important}   /* anche i bottoni accanto (Controlla + Aiuto) si staccano, così restano allineati */
+/* risposte da scegliere dopo 15 secondi senza clic: tutte uguali, luce gialla che va e viene, nessuna in più delle altre (utente 28/11/2026) */
+button.risposte-richiamo:not(:disabled){animation:risposte-luce 1.4s ease-in-out infinite}
+@keyframes risposte-luce{0%,100%{box-shadow:0 0 0 0 rgba(255,195,0,0)}50%{box-shadow:0 0 0 5px #FFC300,0 0 18px 6px rgba(255,195,0,.8)}}
+@media (prefers-reduced-motion:reduce){button.risposte-richiamo:not(:disabled){animation:none;box-shadow:0 0 0 4px #FFC300}}
+@media (prefers-reduced-motion:reduce){button.bottone-unico.unico-forte:not(:disabled){animation:none!important;box-shadow:0 0 0 8px #FFC300,0 0 30px 14px rgba(255,140,0,.9)}}
+
+/* PRIMA SI SCRIVE, POI SI CONTROLLA: «Controlla» spento finché la casella è vuota (utente 29/11/2026, 5B: "Deve cominciare a illuminarsi solamente dopo che ha scritto il testo") */
+button.aspetta-scrittura,button.primo.aspetta-scrittura,button.invita.aspetta-scrittura{background:#E6E6E6!important;border-color:#BDBDBD!important;color:#2C2C2C!important;animation:none!important;box-shadow:none!important;transform:none!important;pointer-events:none;cursor:default}
+/* RIQUADRO DA CLICCARE: l'Esploratore in cui si deve cliccare una riga pulsa tutto di giallo finché non si clicca (utente 29/11/2026, 5B: "devi illuminare la finestra dell'esploratore, così capisce che deve andare a cliccare una di queste cose") */
+.esploratore.clic{outline:3px solid #FFC300;outline-offset:2px;animation:riquadro-luce 1.4s ease-in-out infinite}
+@keyframes riquadro-luce{0%,100%{box-shadow:0 0 0 0 rgba(255,195,0,0)}50%{box-shadow:0 0 0 6px rgba(255,195,0,.55),0 0 18px 6px rgba(255,195,0,.45)}}
+@media (prefers-reduced-motion:reduce){.esploratore.clic{animation:none;box-shadow:0 0 0 5px rgba(255,195,0,.6)}}
+/* 22 SCRITTE LEGGIBILI IN TUTTI E DUE I TEMI, valori misurati (skill colori-leggibili; utente 30/11/2026, 5B col tema scuro: "non si vede niente…
+   Cose del genere non devi più presentarmele… Metti dei controlli, metti dei blocchi"; blocco tools/controlla-luci-esercizi.py, scritte almeno 4,5:1).
+   Riga Script e riga Variabili dell'Esploratore: il blu #5C8CF0 col testo bianco era 3,2:1, #3A6BD9 è 5,0:1. Contatore: fondo chiaro fisso, così si legge
+   anche nelle pagine col tema scuro (prima grigio #6E7C6D, 4,4:1 sul bianco e 3,8:1 sul nero). */
+.esploratore li.script{background:#3A6BD9!important;color:#FFFFFF!important}
+.conta,#conta{background:#F4F5E4!important;color:#4E5A4D!important;border:1.5px solid #D9DBC8;border-radius:999px;padding:2px 10px}
+/* 23 O SI CLICCA O NON C'È (utente 30/11/2026, 5A, «▶ Guarda come legge» spento dopo l'animazione: "Questo sembra un pulsante cliccabile, ma non è cliccabile.
+   Quindi, cioè, o levi sto pulsante che non è cliccabile, oppure lo rendi cliccabile… Ma così non va bene"). Un bottone di azione già usato (Avanti, Controlla,
+   Gioca, Guarda…) sparisce; il posto resta, così la pagina non salta. «Guarda come legge» invece torna cliccabile come «▶ Guarda di nuovo» (classe secondario:
+   bottone normale, mai giallo, non conta come passo obbligato). Le risposte già date restano, con il rosso e il verde. Prima (24/11/2026) il bottone spento
+   restava grigio chiaro con la scritta scura. Blocco: tools/controlla-luci-esercizi.py. */
+button.primo:disabled,button.avanti:disabled,button.invita:disabled,.sim-tasti button:disabled,.btn-prova:disabled,.btn-avanti:disabled,#avanti:disabled{visibility:hidden!important}
+button.secondario,button.secondario:not(:disabled){background:transparent!important;border:1.5px solid currentColor!important;color:inherit!important;animation:none!important;box-shadow:none!important;transform:none!important}
+
+/* 25 nomi dentro i pulsanti gialli sempre scuri, anche nel tema scuro (azzurro sul giallo non si legge; utente 30/11/2026, 7A) */
+button.primo:not(.secondario) i,button.primo:not(.secondario) em,button.primo:not(.secondario) em.np,button.avanti:not(.secondario) i,button.avanti:not(.secondario) em,button.avanti:not(.secondario) em.np,button.invita:not(.secondario) i,button.invita:not(.secondario) em,button.invita:not(.secondario) em.np,button.bottone-unico:not(.secondario) i,button.bottone-unico:not(.secondario) em,button.bottone-unico:not(.secondario) em.np{color:#2C2C2C!important}
+/* 26 «◀ Indietro» dentro la pagina: spento = non c'è (o si clicca o non c'è, utente 30/11/2026) */
+.nav-dentro:disabled{visibility:hidden!important}
+/* 27 nomi in corsivo blu dentro i riquadri che restano chiari anche nel tema scuro (aiuto rosa): blu scuro, mai azzurro (#8AB4FF sul rosa = 1,8:1, 9A livello 2, 30/11/2026) */
+.esito.aiuto em.np,.esito.aiuto i,.esito.aiuto em{color:#1F5FB0!important}
+</style><!-- /stile-unico -->
+</head><body>
+<div class="pag">
+<header><h1>Palestra di Unity 5 · parte 1 di 3</h1><div><span id="conta"></span><button id="ricomincia" type="button">↺ Ricomincia</button></div></header>
+<div id="sez"></div>
+<div id="intro"></div>
+<div id="desc"></div>
+<div id="vis"></div>
+<div id="domanda"></div>
+<div id="scelte"></div>
+<div id="esito" role="status"></div>
+<div class="riga-btn" id="tasti"><button id="rivedi" class="btn btn-aiuto" type="button" hidden>↺ Rivedi</button><button id="avanti" class="btn btn-avanti" type="button" hidden>Avanti ▶</button></div>
+<div id="note"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let GEN = 0;                                   /* cambia a ogni schermata: le animazioni vecchie si fermano */
+const vivo = g => g === GEN;
+function tween(ms, f, g){ return new Promise(r => { const t0 = performance.now();
+  (function k(t){ if(!vivo(g)) return r(); const p = Math.min(1, (t - t0) / ms); f(p); if(p < 1) requestAnimationFrame(k); else r(); })(t0); }); }
+const ease = p => p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
+const mescola = a => { a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const teoria = righe => '<div class="teoria"><ul>' + righe.map(r => '<li>' + r + '</li>').join('') + '</ul></div>';
+
+function scriviEsito(ok, msg){ const e = $('#esito');
+  const m = /^Giusto[!:]?\s*/.exec(msg || '');
+  if(ok && m){ let resto = msg.slice(m[0].length); resto = resto.charAt(0).toUpperCase() + resto.slice(1);
+    e.innerHTML = '<div class="giusto-box"><div class="giusto-cerchio">✓</div><div class="giusto-t">Giusto!</div>' + (resto ? '<div class="giusto-p">' + resto + '</div>' : '') + '</div>'; }
+  else e.innerHTML = msg || '';
+  e.className = msg ? (ok ? 'ok' : 'no') : ''; }
+function didasc(t){ const d = $('#didasc'); if(d) d.innerHTML = t || ''; }
+
+/* ---------- la scena disegnata ---------- */
+function lavoro(conLato){
+  $('#vis').innerHTML = `<div class="lavoro"><div class="sc"><div class="barra"><button type="button" class="play" id="play" disabled>▶ Play</button></div><div class="scena" id="scena"><div class="terra"></div></div><div class="didasc" id="didasc"></div></div><div class="lato${conLato === false ? ' vuoto' : ''}" id="lato"></div></div>`;
+  return $('#scena'); }
+const larga = () => $('#scena').clientWidth;
+function play(on){ const p = $('#play'); if(p) p.classList.toggle('acceso', on); }
+/* la scena parte solo dopo il clic su ▶ Play, che pulsa (utente 26/11/2026, U5) */
+function aspettaPlay(g){ return new Promise(r => { const p = $('#play'); if(!p || !vivo(g)) return r(); didasc('Premi ▶ Play.');
+  p.disabled = false; p.classList.add('pulsa');
+  p.onclick = () => { p.disabled = true; p.classList.remove('pulsa'); p.onclick = null; r(); }; }); }
+/* il testo resta finché il ragazzo preme Avanti, mai un'attesa a tempo (utente 26/11/2026, U5) */
+function aspettaAvanti(g){ return new Promise(r => { if(!vivo(g)) return r(); const b = document.createElement('button'); b.type = 'button'; b.id = 'btnContinua'; b.className = 'btn btn-avanti'; b.textContent = 'Avanti ▶';
+  $('#tasti').insertBefore(b, $('#avanti')); b.scrollIntoView({block:'nearest', behavior:'smooth'});
+  const t = setInterval(() => { if(!vivo(g)){ clearInterval(t); b.remove(); r(); } }, 200); b.onclick = () => { clearInterval(t); b.remove(); r(); }; }); }
+function cosa(sc, cls, x, w, h, et, lato){ const e = document.createElement('div'); e.className = 'ogg ' + cls; e.style.cssText = `left:${x}px;width:${w}px;height:${h}px`;
+  if(et) e.innerHTML = `<span class="et${lato ? ' ' + lato : ''}">${et}</span>`; sc.appendChild(e); return e; }
+function etichetta(e, et){ const s = e.querySelector('.et'); if(s) s.innerHTML = et; }
+function omino(sc){ const e = document.createElement('div'); e.className = 'omino'; e.innerHTML = '<div class="testa"></div><div class="corpo"></div>'; e.style.left = '20px'; sc.appendChild(e); return e; }
+function bum(sc){ const e = document.createElement('div'); e.className = 'bum'; e.textContent = 'BUM'; sc.appendChild(e); return e; }
+
+/* strada: il personaggio cammina verso un oggetto (cubo, muro o moneta) */
+function scenaStrada(tipo, nome){ const sc = lavoro(); const w = larga(), x = Math.round(w * .55);
+  const dim = tipo === 'moneta' ? [46, 46] : tipo === 'muro' ? [40, 110] : [80, 80];
+  const o = {sc, ogg:cosa(sc, tipo, x, dim[0], dim[1], nome ? `<i>${nome}</i>` : ''), om:omino(sc), bum:bum(sc), x}; return o; }
+async function cammina(o, passa, g){ o.bum.style.display = 'none'; o.ogg.classList.remove('acceso', 'presa'); o.om.style.left = '20px';
+  const w = larga(), x0 = 20, stop = o.x - 32, fine = passa ? w - 50 : stop; play(true);
+  await tween(passa ? 2400 : 1500, p => { const x = x0 + (fine - x0) * p; o.om.style.left = x + 'px';
+    if(passa && x > o.x - 20){ if(o.ogg.classList.contains('cubo')) o.ogg.classList.add('acceso'); if(o.ogg.classList.contains('moneta')) o.ogg.classList.add('presa'); } }, g);
+  if(!vivo(g)) return; play(false);
+  if(!passa){ o.bum.style.left = (stop - 46) + 'px'; o.bum.style.display = 'block'; } }
+
+/* urto: l'oggetto a sinistra va contro quello a destra */
+function scenaUrto(a, b, conLato){ const sc = lavoro(conLato); const w = larga();
+  const A = cosa(sc, a.cls, 20, a.w, a.h, a.et, 'sx'), B = cosa(sc, b.cls, Math.round(w * .6), b.w, b.h, b.et, 'dx');
+  return {sc, A, B, a, b, xb:Math.round(w * .6)}; }
+async function urto(o, vola, g){ const A = o.A, B = o.B, xa = 20, xb = o.xb, arrivo = xb - o.a.w;
+  A.style.left = xa + 'px'; A.style.transform = ''; if(o.bum) o.bum.style.display = 'none'; if(o.scia){ o.scia.remove(); o.scia = null; } B.style.left = xb + 'px'; B.style.transform = ''; B.style.bottom = ''; play(true);
+  await tween(1300, p => { A.style.left = (xa + (arrivo - xa) * p * p) + 'px'; if(o.a.cls === 'sasso' || o.a.cls === 'palla'){ A.style.transform = `rotate(${p * 300}deg)`; const e = A.querySelector('.et'); if(e) e.style.transform = `translateX(-50%) rotate(${-p * 300}deg)`; } }, g); if(!vivo(g)) return;
+  { const e = A.querySelector('.et'); if(e){ A.style.transform = ''; e.style.transform = ''; } }  /* etichetta dritta: girata con la palla non si leggeva (controllore delle figure 28/11/2026) */
+  if(vola){ const w = larga();
+    await tween(1200, p => { B.style.left = (xb + (w - xb + 60) * ease(p)) + 'px'; B.style.bottom = (16 + 120 * Math.sin(Math.PI * p * .8)) + 'px'; B.style.transform = `rotate(${p * 200}deg)`; A.style.left = (arrivo + 60 * ease(p)) + 'px'; }, g); }
+  else { if(!o.bum) o.bum = bum(o.sc); const h = Math.min(o.a.h, o.b.h); o.bum.style.left = (xb - 28) + 'px'; o.bum.style.bottom = (16 + Math.round(h * .55)) + 'px'; o.bum.style.display = 'block';  /* BUM sul punto d'urto, sotto i nomi: prima copriva «Cassa · Mass 500» */
+    await tween(800, p => { A.style.left = (arrivo - 70 * Math.sin(Math.PI * p / 2)) + 'px'; }, g); if(!vivo(g)) return;
+    const s = document.createElement('div'); s.className = 'scia'; s.style.cssText = `left:${xb - 70}px;width:62px;bottom:24px`; s.textContent = '←'; o.sc.appendChild(s); o.scia = s; }  /* scia tratteggiata: si vede che è tornato indietro */
+  if(vivo(g)) play(false); }
+
+/* alberi copie dello stesso Prefab */
+function scenaPrefab(n){ const sc = lavoro(); const w = larga(); const A = [];
+  for(let i = 0; i < n; i++){ const e = document.createElement('div'); e.className = 'albero'; e.style.left = Math.round(w * (i + .5) / n - 17) + 'px';
+    e.innerHTML = `<div class="chioma"></div><div class="tronco"></div>`; sc.appendChild(e); A.push(e);
+    const t = document.createElement('div'); t.className = 'nome-alb'; t.style.left = Math.round(w * (i + .5) / n) + 'px'; t.textContent = 'Albero' + (i + 1); sc.appendChild(t); }
+  $('#lato').innerHTML = `<div class="pannello" id="pProject"><div class="tit">Project</div><div class="voce blu" data-k="prefab"><span class="cubetto"></span><i>Albero</i></div></div>`
+    + `<div class="pannello" id="pHier"><div class="tit">Hierarchy</div>${A.map((_, i) => `<div class="voce" data-k="a${i + 1}"><i>Albero${i + 1}</i></div>`).join('')}</div><div id="ins"></div>`;
+  return {sc, A}; }
+function evidVoce(k){ document.querySelectorAll('.voce').forEach(v => v.classList.toggle('evid', v.dataset.k === k)); }
+function alza(o, chi, f){ o.A.forEach((a, i) => { a.style.transform = (chi === 'tutti' || chi === i) ? `scaleY(${f})` : ''; }); }
+
+/* Inspector disegnato con le righe vere del componente: comps = [{h, k?, on?, righe:[{k, n, v} | {k, n, spunta, on}]}];
+   un componente con k ha la spunta nel titolo (Mesh Renderer); cliccabili = le chiavi che sono pulsanti */
+function inspector(dove, nome, comps, cliccabili){ cliccabili = cliccabili || [];
+  const tag = k => cliccabili.includes(k) ? 'button' : 'div', ty = k => cliccabili.includes(k) ? ' type="button"' : '';
+  let h = `<div class="ispettore"><div class="tit">Inspector · <i>${nome}</i></div>`;
+  comps.forEach(c => { h += c.k ? `<${tag(c.k)} class="h r" data-k="${c.k}"${ty(c.k)}><span class="casella${c.on ? ' on' : ''}"></span><span>${c.h}</span></${tag(c.k)}>` : `<div class="h">${c.h}</div>`;
+    c.righe.forEach(r => { h += `<${tag(r.k)} class="r" data-k="${r.k}"${ty(r.k)}><span>${r.n}</span>` +
+      (r.spunta ? `<span class="casella${r.on ? ' on' : ''}"></span>` : `<span class="v">${r.v}</span>`) + `</${tag(r.k)}>`; }); });
+  dove.innerHTML = h + '</div>'; }
+function riga(k, cosa){ const r = document.querySelector(`.r[data-k="${k}"]`); if(!r) return;
+  if('evid' in cosa) r.classList.toggle('evid', cosa.evid);
+  if('on' in cosa) r.querySelector('.casella').classList.toggle('on', cosa.on);
+  if('v' in cosa) r.querySelector('.v').textContent = cosa.v; }
+function freccia(sel, on){ const r = document.querySelector(sel); if(!r) return; let f = r.querySelector('.freccia-lamp');
+  const v = r.querySelector('.v, .casella');
+  if(on && !f){ f = document.createElement('span'); f.className = 'freccia-lamp'; f.setAttribute('aria-hidden', 'true'); f.textContent = '➜'; r.insertBefore(f, r.classList.contains('h') ? r.firstChild : (v || null)); }
+  if(!on && f) f.remove(); if(v) v.classList.toggle('lampeggia', on); }
+/* la riga da cliccare: il riquadro dell'Inspector pulsa e la freccia lampeggia finché il ragazzo non clicca */
+function aspettaRiga(k, g){ return new Promise(r => { const b = document.querySelector(`button.r[data-k="${k}"]`); if(!b || !vivo(g)) return r();
+  const z = b.closest('.ispettore'); z.classList.add('area-invita'); freccia(`.r[data-k="${k}"]`, true);
+  b.onclick = () => { b.disabled = true; z.classList.remove('area-invita'); freccia(`.r[data-k="${k}"]`, false); r(); }; }); }
+
+const RB = mass => [{h:'Rigidbody', righe:[{k:'mass', n:'Mass', v:mass}, {k:'ld', n:'Linear Damping', v:'0'}, {k:'ad', n:'Angular Damping', v:'0.05'}, {k:'grav', n:'Use Gravity', spunta:true, on:true}, {k:'kin', n:'Is Kinematic', spunta:true, on:false}]}];
+const BC = trig => ({h:'Box Collider', righe:[{k:'trig', n:'Is Trigger', spunta:true, on:trig}, {k:'cont', n:'Provides Contacts', spunta:true, on:false}, {k:'mat', n:'Material', v:'None'}, {k:'cen', n:'Center', v:'0, 0, 0'}, {k:'siz', n:'Size', v:'1, 1, 1'}]});
+const MR = on => ({h:'Mesh Renderer', k:'mr', on, righe:[{k:'mats', n:'Materials', v:'1'}, {k:'cast', n:'Cast Shadows', v:'On'}, {k:'rec', n:'Receive Shadows', spunta:true, on:true}]});
+
+/* nomi propri di Unity e codice dentro le frasi: corsivo blu (utente 26/11/2026: "Kinematic è un nome proprio. Mettimelo di colore blu e in corsivo") */
+const NOMI_PROPRI = ['Is Kinematic','Use Gravity','Is Trigger','Rigidbody','Box Collider','Collider','Mesh Renderer','Mass','Prefab','Scale Y','Scale','Linear Damping','Angular Damping','Provides Contacts','int','float','string','bool','true','false','vite','velocita','portaAperta'];
+const NP_RE = new RegExp('(?<![\\w])(' + NOMI_PROPRI.slice().sort((a, b) => b.length - a.length).join('|') + ')(?![\\w])', 'g');
+function nomiPropri(radice){
+  const w = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('i,.np,svg,.ispettore,.pannello,.codice,.scatole,h1,script,style') ? NodeFilter.FILTER_REJECT : (NP_RE.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)});
+  const lista = []; while(w.nextNode()) lista.push(w.currentNode);
+  lista.forEach(n => { NP_RE.lastIndex = 0; const sp = document.createElement('span'); sp.innerHTML = n.nodeValue.replace(NP_RE, '<i class="np">$1</i>'); n.replaceWith(...sp.childNodes); }); }
+const applicaNomi = () => ['#intro', '#desc', '#note', '#domanda', '#didasc', '#esito', '#scelte'].forEach(k => { const e = $(k); if(e) nomiPropri(e); });
+new MutationObserver(applicaNomi).observe(document.body, {childList:true, subtree:true, characterData:true});
+
+/* ---------- risposte ---------- */
+let SEQ = [], passo = 0, punti = 0;
+/* RIPETIZIONE (utente 28/11/2026: «questo sistema mi piace, che praticamente io ho commesso l'errore, mi hai fatto finire tutto quanto e poi me lo stai facendo rifare»): la domanda sbagliata chiude subito (errore in rosso, giusta in verde, Avanti) e torna UNA volta sola alla fine di tutto, prima della schermata finale, con «di nuovo»; la ripetuta riparte pulita, non dà punti; se la sbagli ancora, vedi la giusta e vai avanti */
+const ripeti = x => { if(!x.ripetuta && !SEQ.slice(passo + 1).some(y => y.id === x.id)) SEQ.push(Object.assign({}, x, {ripetuta:true})); };
+function chiudiDomanda(x, ok, why, giusta){
+  $('#scelte').querySelectorAll('button').forEach(b => b.disabled = true);
+  if(ok){ if(!x.ripetuta) punti++; scriviEsito(true, why); }
+  else { const gw = giusta.why.replace(/^Giusto:\s*/, ''); giusta.b.classList.add('giusta');
+    scriviEsito(false, why + '\nLa risposta giusta è «' + giusta.t + '». ' + gw.charAt(0).toUpperCase() + gw.slice(1)); }
+  /* dopo la risposta la figura mostra la risposta giusta, come dice la scritta (figure = scritte, utente 27/11/2026) */
+  GEN++; const g = GEN;
+  const fineAnim = x.dopo ? Promise.resolve(x.dopo(g, ok)).catch(() => {}) : Promise.resolve();
+  /* la sbagliata chiude subito (utente 28/11/2026: «una volta che ha sbagliato, è finita, si passa al prossimo esercizio») e torna una volta sola alla fine */
+  if(!ok) ripeti(x);
+  Promise.all([fineAnim, new Promise(r => setTimeout(r, ok ? 0 : 3000))]).then(() => { if(SEQ[passo] === x && vivo(g)) mostraAvanti(); }); }
+function mostraAvanti(){ const a = $('#avanti'); a.hidden = false; a.textContent = passo < SEQ.length - 1 ? 'Avanti ▶' : 'Fine ✔'; a.scrollIntoView({block:'nearest', behavior:'smooth'}); }
+/* scelte a pulsanti: s = [[testo, giusta, perché]] */
+function scelte(x){ const giusta = {};
+  mescola(x.s).forEach(([t, ok, why]) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = t; if(ok){ giusta.t = t.replace(/<[^>]+>/g, ''); giusta.why = why; giusta.b = b; }
+    b.onclick = () => { b.classList.add(ok ? 'giusta' : 'sbagliata'); chiudiDomanda(x, ok, why, giusta); };
+    $('#scelte').appendChild(b); }); }
+/* «Tutto insieme»: quattro righe, una risposta per riga; chi sbaglia vede la giusta in verde */
+function quattro(x){ let fatte = 0, tuttiPrimi = true;
+  x.quattro.forEach(([cosa, sc]) => {
+    const box = document.createElement('div'); box.className = 'sub';
+    box.innerHTML = `<div class="q">${cosa}</div><div class="sc2"></div><div class="es"></div>`;
+    const riga2 = box.querySelector('.sc2'), es = box.querySelector('.es');
+    mescola(sc).forEach(([t, ok, why]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.onclick = () => { [...riga2.children].forEach(c => c.disabled = true); b.classList.add(ok ? 'giusta' : 'sbagliata'); fatte++;
+        if(ok){ es.textContent = why; es.className = 'es ok'; }
+        else { tuttiPrimi = false; const gr = sc.find(r => r[1]); const gb = [...riga2.children].find(c => c.textContent === gr[0]); if(gb) gb.classList.add('giusta');
+          es.textContent = why + ' La risposta giusta è «' + gr[0] + '». ' + gr[2].replace(/^Giusto:\s*/, '').replace(/^./, m => m.toUpperCase()); es.className = 'es no'; }
+        if(fatte === 4){ if(tuttiPrimi){ if(!x.ripetuta) punti++; scriviEsito(true, 'Giusto: tutte e 4.'); } else ripeti(x); mostraAvanti(); } };
+      riga2.appendChild(b); });
+    $('#scelte').appendChild(box); }); }
+
+/* ---------- le schermate: prima la spiegazione animata, poi le domande ---------- */
+const S = [
+ /* ===== Rigidbody e Mass ===== */
+ {tipo:'anim', sez:'Rigidbody e Mass',
+  desc:['Un sasso rotola verso una cassa. Tutte e due hanno il Rigidbody, quindi cadono a terra e si urtano.', 'Nel Rigidbody c\'è la casella Mass, che è il peso dell\'oggetto.', 'Se la cassa pesa meno del sasso, la cassa viene spinta via.', 'Se invece la cassa pesa più del sasso, la cassa resta ferma.', 'Questo significa che nell\'urto l\'oggetto più leggero viene spinto di più.'],
+  note:['Rigidbody = con il Rigidbody l\'oggetto cade a terra e urta.', 'Mass = il peso, dentro il Rigidbody.'],
+  prepara(){ this.o = scenaUrto({cls:'sasso', w:56, h:56, et:'Sasso · <i>Mass</i> 10'}, {cls:'cassa', w:70, h:70, et:'Cassa · <i>Mass</i> 1'}); inspector($('#lato'), 'Cassa', RB('1')); },
+  async gira(g){ const o = this.o, R = '.r[data-k="mass"]'; await aspettaPlay(g); if(!vivo(g)) return;
+    riga('mass', {evid:true}); freccia(R, true); didasc('Guarda cosa succede.'); await urto(o, true, g); if(!vivo(g)) return;
+    didasc('La cassa pesa meno del sasso, quindi vola via.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    o.B.style.left = o.xb + 'px'; o.B.style.transform = ''; o.B.style.bottom = ''; o.A.style.left = '20px'; o.A.style.transform = '';
+    didasc('Scriviamo 500 nella casella Mass della cassa, così pesa di più.'); riga('mass', {v:'500'}); etichetta(o.B, 'Cassa · <i>Mass</i> 500'); await aspettaAvanti(g); if(!vivo(g)) return;
+    freccia(R, false); riga('mass', {evid:false});  /* durante «Premi Play» acceso solo il Play */
+    await aspettaPlay(g); if(!vivo(g)) return; didasc('Guarda cosa succede.'); await urto(o, false, g); if(!vivo(g)) return;
+    didasc('La cassa pesa più del sasso, quindi resta ferma.'); freccia(R, false); }},
+ {tipo:'q', id:1, sez:'Rigidbody e Mass', q:['Un barile ha Mass 5.', 'Un camion con Mass 2000 lo urta.', 'Cosa succede?'],
+  prepara(){ this.o = scenaUrto({cls:'camion', w:110, h:70, et:'Camion · <i>Mass</i> 2000'}, {cls:'barile', w:40, h:56, et:'Barile · <i>Mass</i> 5'}, false); },
+  s:[['Il barile vola via', 1, 'Giusto: il camion pesa molto di più.'], ['Il camion si ferma', 0, 'No: il barile pesa poco, non ferma il camion.'], ['Il barile resta fermo', 0, 'No: pesa troppo poco per fermare il camion.']],
+  async dopo(g, ok){ didasc(ok ? 'Guarda cosa succede.' : 'Ecco la risposta giusta. Guarda cosa succede.'); await urto(this.o, true, g); if(vivo(g)) didasc('Il barile pesa molto meno del camion, quindi vola via.'); }},
+ {tipo:'q', id:2, sez:'Rigidbody e Mass', q:['Una palla con Mass 1 colpisce un muro con Mass 5000.', 'Cosa succede?'],
+  prepara(){ this.o = scenaUrto({cls:'palla', w:44, h:44, et:'Palla · <i>Mass</i> 1'}, {cls:'muroM', w:46, h:120, et:'Muro · <i>Mass</i> 5000'}, false); },
+  s:[['La palla rimbalza, il muro resta fermo', 1, 'Giusto: il muro pesa molto di più.'], ['Il muro cade', 0, 'No: la palla pesa poco.'], ['La palla passa attraverso il muro', 0, 'No: il muro blocca la palla.']],
+  async dopo(g, ok){ didasc(ok ? 'Guarda cosa succede.' : 'Ecco la risposta giusta. Guarda cosa succede.'); await urto(this.o, false, g); if(vivo(g)) didasc('Il muro pesa molto più della palla, quindi resta fermo.'); }},
+ /* ===== Collider e Is Trigger ===== */
+ {tipo:'anim', sez:'Collider e Is Trigger',
+  desc:['Sulla strada cammina un personaggio, e davanti a lui c\'è un cubo che si chiama <i>Zona</i>.', 'Il cubo ha un Collider, cioè la forma che si tocca. È un Box Collider, quindi ha la forma di un cubo. Per questo il personaggio ci sbatte contro.', 'Nel Box Collider di <i>Zona</i> c\'è la casella Is Trigger.', 'Se Is Trigger è spento, il Collider blocca il personaggio.', 'Se invece Is Trigger è acceso, il personaggio passa attraverso il cubo. Unity però se ne accorge: infatti il cubo si accende.', 'Questo significa che con Is Trigger acceso il cubo diventa una zona da attraversare.'],
+  note:['Collider = la forma che si tocca. Nella finestra Scene è il riquadro verde.', 'Is Trigger acceso = il Collider non blocca più. Quindi ci passi attraverso, e Unity se ne accorge.'],
+  prepara(){ this.o = scenaStrada('cubo', 'Zona'); inspector($('#lato'), 'Zona', [BC(false)], ['trig']); $('button.r[data-k="trig"]').disabled = true; },
+  async gira(g){ const o = this.o; await aspettaPlay(g); if(!vivo(g)) return;
+    didasc('Guarda il personaggio.'); await cammina(o, false, g); if(!vivo(g)) return;
+    didasc('Is Trigger è spento, quindi il personaggio sbatte contro <i>Zona</i>.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    o.bum.style.display = 'none'; o.om.style.left = '20px'; $('button.r[data-k="trig"]').disabled = false;
+    didasc('Clicca la casella Is Trigger nell\'Inspector.'); await aspettaRiga('trig', g); if(!vivo(g)) return; riga('trig', {on:true});
+    await aspettaPlay(g); if(!vivo(g)) return; didasc('Guarda di nuovo il personaggio.'); await cammina(o, true, g); if(!vivo(g)) return;
+    didasc('Is Trigger è acceso, quindi il personaggio passa attraverso <i>Zona</i>. Il cubo si accende, perché Unity se ne accorge.'); }},
+ {tipo:'q', id:3, sez:'Collider e Is Trigger', q:['Il personaggio sbatte contro la moneta.', 'Tuttavia noi vogliamo che il personaggio passi attraverso la moneta e la raccolga.', 'Come facciamo? Nel Box Collider della moneta, Is Trigger deve essere:'],
+  prepara(){ this.o = scenaStrada('moneta', 'Moneta'); inspector($('#lato'), 'Moneta', [BC(false)]); riga('trig', {evid:true}); },
+  async primaPlay(g){ await aspettaPlay(g); if(!vivo(g)) return; didasc('Guarda cosa succede.'); await cammina(this.o, false, g); if(vivo(g)) didasc('Il personaggio sbatte contro la moneta.'); },
+  s:[['Acceso', 1, 'Giusto: così il personaggio ci passa attraverso e Unity se ne accorge.'], ['Spento', 0, 'No: Is Trigger è già spento, e la moneta blocca il personaggio.'], ['Non serve un Collider', 0, 'No: senza Collider Unity non si accorge del tocco.']],
+  async dopo(g, ok){ riga('trig', {on:true}); didasc(ok ? 'Guarda con Is Trigger acceso.' : 'Ecco la risposta giusta. Guarda con Is Trigger acceso.'); await cammina(this.o, true, g); if(vivo(g)) didasc('Il personaggio passa attraverso la moneta e la raccoglie.'); }},
+ {tipo:'q', id:4, sez:'Collider e Is Trigger', q:['Il personaggio passa attraverso il muro.', 'Tuttavia noi vogliamo che il muro fermi il personaggio.', 'Come facciamo? Nel Box Collider del muro, Is Trigger deve essere:'],
+  prepara(){ this.o = scenaStrada('muro', 'Muro'); inspector($('#lato'), 'Muro', [BC(true)]); riga('trig', {evid:true}); },
+  async primaPlay(g){ await aspettaPlay(g); if(!vivo(g)) return; didasc('Guarda cosa succede.'); await cammina(this.o, true, g); if(vivo(g)) didasc('Il personaggio passa attraverso il muro.'); },
+  s:[['Spento', 1, 'Giusto: il Collider blocca.'], ['Acceso', 0, 'No: Is Trigger è già acceso, e il personaggio passa attraverso il muro.'], ['Non serve un Collider', 0, 'No: senza Collider il muro non ferma nessuno.']],
+  async dopo(g, ok){ riga('trig', {on:false}); didasc(ok ? 'Guarda con Is Trigger spento.' : 'Ecco la risposta giusta. Guarda con Is Trigger spento.'); await cammina(this.o, false, g); if(vivo(g)) didasc('Il muro ferma il personaggio.'); }},
+ /* ===== Mesh Renderer ===== */
+ {tipo:'anim', sez:'Mesh Renderer',
+  desc:['Sulla strada c\'è un muro. Il muro ha due componenti diversi:<ul><li>il Mesh Renderer fa vedere il muro;</li><li>il Box Collider fa toccare il muro.</li></ul>', 'Se il Mesh Renderer è acceso, il muro si vede.', 'Se invece il Mesh Renderer è spento, il muro non si vede. Tuttavia il Collider c\'è ancora.', 'Questo significa che il personaggio sbatte anche contro un muro che non si vede.'],
+  note:['Mesh Renderer = il componente che fa vedere l\'oggetto.'],
+  prepara(){ this.o = scenaStrada('muro', 'Muro'); inspector($('#lato'), 'Muro', [MR(true), BC(false)], ['mr']); $('button.r[data-k="mr"]').disabled = true; },
+  async gira(g){ const o = this.o; await aspettaPlay(g); if(!vivo(g)) return;
+    didasc('Guarda il personaggio.'); await cammina(o, false, g); if(!vivo(g)) return;
+    didasc('Il <i>Mesh Renderer</i> di <i>Muro</i> è acceso, quindi il muro si vede. Il personaggio ci sbatte contro.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    o.bum.style.display = 'none'; o.om.style.left = '20px'; $('button.r[data-k="mr"]').disabled = false;
+    didasc('Clicca la casella Mesh Renderer nell\'Inspector, così la spegni.'); await aspettaRiga('mr', g); if(!vivo(g)) return; riga('mr', {on:false}); o.ogg.classList.add('trasp');
+    /* lo stato si dice a parole, mai solo con la figura (utente 30/11/2026: "lo vuoi specificare per favore che qui il mesh render è spento?") */
+    freccia('.r[data-k="mr"]', true); const pp = aspettaPlay(g);
+    didasc('Adesso il <i>Mesh Renderer</i> di <i>Muro</i> è spento: la casella è vuota.<br>Quindi il muro non si vede: resta il riquadro verde, cioè il <i>Box Collider</i>.<br>Premi ▶ Play.');
+    await pp; freccia('.r[data-k="mr"]', false); if(!vivo(g)) return; didasc('Guarda di nuovo il personaggio.'); await cammina(o, false, g); if(!vivo(g)) return;
+    didasc('Il <i>Mesh Renderer</i> di <i>Muro</i> è spento, quindi il muro non si vede.<br>Tuttavia il personaggio ci sbatte contro lo stesso, perché il <i>Box Collider</i> c\'è ancora: è il riquadro verde tratteggiato.'); }},
+ {tipo:'q', id:5, sez:'Mesh Renderer', q:['Un muro ha il Mesh Renderer spento, quindi non si vede.', 'Ha anche Is Trigger spento, quindi blocca.', 'Il personaggio ci cammina contro. Cosa succede?'],
+  prepara(){ this.o = scenaStrada('muro', 'Muro'); this.o.ogg.classList.add('trasp'); inspector($('#lato'), 'Muro', [MR(false), BC(false)]); riga('mr', {evid:true}); riga('trig', {evid:true}); },
+  s:[['Si ferma contro il muro trasparente', 1, 'Giusto: non si vede, ma si tocca.'], ['Passa attraverso', 0, 'No: con Is Trigger spento il Collider blocca.'], ['Il muro ricompare', 0, 'No: con la spunta tolta resta trasparente.']],
+  async dopo(g, ok){ didasc(ok ? 'Guarda cosa succede.' : 'Ecco la risposta giusta. Guarda cosa succede.'); await cammina(this.o, false, g); if(vivo(g)) didasc('Il personaggio si ferma contro il muro che non si vede.'); }},
+ /* ===== Prefab ===== */
+ {tipo:'anim', sez:'Prefab',
+  desc:['Nella scena ci sono 5 alberi, da <i>Albero1</i> a <i>Albero5</i>. Sono tutte copie dello stesso Prefab.', 'Il Prefab è come uno stampo. Lo crei una volta sola, poi ne fai tante copie uguali.', 'Il Prefab e le copie stanno in due posti:<ul><li>il Prefab sta nella finestra Project, ed è blu;</li><li>le copie stanno nella Hierarchy.</li></ul>', 'Se cambi Scale nel Prefab, cambiano tutte le copie.', 'Se invece cambi Scale in una copia sola, cambia solo quella.'],
+  note:['Scale = la grandezza dell\'oggetto, nell\'Inspector.'],
+  prepara(){ this.o = scenaPrefab(5); },
+  async gira(g){ const o = this.o, R = '.r[data-k="scale"]'; await aspettaPlay(g); if(!vivo(g)) return;
+    evidVoce('prefab'); inspector($('#ins'), 'Albero', [{h:'Transform', righe:[{k:'scale', n:'Scale', v:'1, 1, 1'}]}]); riga('scale', {evid:true}); freccia(R, true);
+    didasc('Selezioniamo il Prefab <i>Albero</i> nella finestra Project. Poi scriviamo 2 nella Scale Y, cioè nel secondo numero.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    riga('scale', {v:'1, 2, 1'}); play(true); await tween(1200, p => alza(o, 'tutti', 1 + p), g); if(!vivo(g)) return; play(false);
+    didasc('Abbiamo cambiato lo stampo, quindi crescono tutti e 5 gli alberi.'); freccia(R, false); await aspettaAvanti(g); if(!vivo(g)) return;
+    alza(o, 'tutti', 1); evidVoce('a3'); inspector($('#ins'), 'Albero3', [{h:'Transform', righe:[{k:'scale', n:'Scale', v:'1, 1, 1'}]}]); riga('scale', {evid:true}); freccia(R, true);
+    didasc('Adesso selezioniamo solo <i>Albero3</i> nella Hierarchy. Poi scriviamo 2 nella Scale Y, cioè nel secondo numero.'); await aspettaAvanti(g); if(!vivo(g)) return;
+    riga('scale', {v:'1, 2, 1'}); play(true); await tween(1200, p => alza(o, 2, 1 + p), g); if(!vivo(g)) return; play(false);
+    didasc('Abbiamo cambiato una copia sola, quindi cresce solo <i>Albero3</i>.'); freccia(R, false); }},
+ {tipo:'q', id:6, sez:'Prefab', q:['Nella scena ci sono 5 alberi, da <i>Albero1</i> a <i>Albero5</i>: sono tutti copie dello stesso Prefab.', 'Nella finestra Project selezioni il Prefab <i>Albero</i>, quello blu, e scrivi 2 nella sua Scale Y.', 'Cosa succede?'],
+  prepara(){ this.o = scenaPrefab(5); evidVoce('prefab'); inspector($('#ins'), 'Albero', [{h:'Transform', righe:[{k:'scale', n:'Scale', v:'1, 1, 1'}]}]); riga('scale', {evid:true}); },
+  s:[['Crescono tutti e 5 gli alberi', 1, 'Giusto: hai cambiato lo stampo.'], ['Cresce un solo albero', 0, 'No: il Prefab è lo stampo di tutti.'], ['Non cambia niente', 0, 'No: le copie cambiano insieme allo stampo.']],
+  async dopo(g, ok){ didasc(ok ? 'Guarda cosa succede.' : 'Ecco la risposta giusta. Guarda cosa succede.'); riga('scale', {v:'1, 2, 1'}); play(true); await tween(1200, p => alza(this.o, 'tutti', 1 + p), g); if(!vivo(g)) return; play(false); didasc('Hai cambiato il Prefab, quindi crescono tutti e 5 gli alberi.'); }},
+ {tipo:'q', id:7, sez:'Prefab', q:['Nella scena ci sono 5 alberi, da <i>Albero1</i> a <i>Albero5</i>: sono tutti copie dello stesso Prefab.', 'Nella Hierarchy selezioni solo <i>Albero3</i> e scrivi 2 nella sua Scale Y.', 'Cosa succede?'],
+  prepara(){ this.o = scenaPrefab(5); evidVoce('a3'); inspector($('#ins'), 'Albero3', [{h:'Transform', righe:[{k:'scale', n:'Scale', v:'1, 1, 1'}]}]); riga('scale', {evid:true}); },
+  s:[['Cresce solo <i>Albero3</i>', 1, 'Giusto: hai cambiato una copia, non lo stampo.'], ['Crescono tutti e 5 gli alberi', 0, 'No: per farli crescere tutti si cambia il Prefab blu, nella finestra Project.'], ['<i>Albero3</i> sparisce', 0, 'No: Scale cambia solo la grandezza.']],
+  async dopo(g, ok){ didasc(ok ? 'Guarda cosa succede.' : 'Ecco la risposta giusta. Guarda cosa succede.'); riga('scale', {v:'1, 2, 1'}); play(true); await tween(1200, p => alza(this.o, 2, 1 + p), g); if(!vivo(g)) return; play(false); didasc('Hai cambiato una copia sola, quindi cresce solo <i>Albero3</i>.'); }},
+ /* ===== Variabili ===== */
+ {tipo:'anim', sez:'Variabili', statica:true,
+  desc:['Una variabile è come una scatola con un nome sopra. Dentro la scatola c\'è un valore.', 'Il valore può essere di quattro tipi:<ul><li>un numero intero, come 10: int;</li><li>un numero con la virgola, come 1.5: float;</li><li>delle parole, come "Torcia": string;</li><li>vero o falso: bool.</li></ul>', 'Per questo sopra ogni scatola c\'è anche il suo tipo, scritto in blu.', 'In Unity la virgola dei numeri si scrive con il punto. Quindi uno e mezzo diventa 1.5.'],
+  note:['int = numero intero, come 10.', 'float = numero con la virgola, come 1.5.', 'string = parole, come "Torcia".', 'bool = vero o falso.', 'true = vero.', 'false = falso.'],
+  prepara(){ $('#vis').innerHTML = '<div class="scatole">' + [['int', 'monete', '10'], ['float', 'altezza', '1.5'], ['string', 'oggetto', '"Torcia"'], ['bool', 'luceAccesa', 'true']].map(([t, n, v]) => `<div class="scatola"><div class="tipo">${t}</div><div class="nome">${n}</div><div class="val">${v}</div></div>`).join('') + '</div>'; },
+  async gira(){}},
+ {tipo:'q', id:8, sez:'Variabili', q:['Il personaggio ha 3 vite.', 'Di che tipo è la variabile vite?'],
+  s:[['int', 1, 'Giusto: 3 è un numero intero.'], ['float', 0, 'No: 3 non ha la virgola.'], ['string', 0, 'No: string sono parole.']]},
+ {tipo:'q', id:9, sez:'Variabili', q:['Il personaggio cammina a velocità 2.5.', 'Di che tipo è la variabile velocita?'],
+  s:[['float', 1, 'Giusto: 2.5 ha la virgola.'], ['int', 0, 'No: int non ha la virgola.'], ['bool', 0, 'No: bool è vero o falso.']]},
+ {tipo:'q', id:10, sez:'Variabili', q:['Una porta può essere aperta o chiusa.', 'Di che tipo è la variabile portaAperta?'],
+  s:[['bool', 1, 'Giusto: o true o false.'], ['int', 0, 'No: int è un numero.'], ['string', 0, 'No: string sono parole.']]},
+ {tipo:'q', id:11, sez:'Tutto insieme', q:['Per ogni cosa scegli la soluzione giusta.'], quattro:[
+   ['Un barile che cade e urta', [['Rigidbody', 1, 'Giusto: con il Rigidbody il barile cade a terra e urta.'], ['Prefab', 0, 'No: il Prefab fa le copie.']]],
+   ['Una zona che ti fa passare', [['Is Trigger acceso', 1, 'Giusto: il Collider non blocca.'], ['Mesh Renderer spento', 0, 'No: rende la zona trasparente, ma blocca ancora.']]],
+   ['Un muro trasparente che ti blocca', [['Mesh Renderer spento', 1, 'Giusto: non si vede, ma si tocca.'], ['Is Trigger acceso', 0, 'No: ci passeresti attraverso.']]],
+   ['50 lampioni tutti uguali', [['Prefab', 1, 'Giusto: uno stampo e tante copie.'], ['Rigidbody', 0, 'No: il Rigidbody fa cadere e urtare.']]]]}
+];
+const NQ = S.filter(x => x.tipo === 'q').length;
+
+/* ---------- motore ---------- */
+function pulisci(){ GEN++; ['#sez', '#intro', '#desc', '#note', '#vis', '#domanda', '#scelte'].forEach(k => $(k).innerHTML = ''); scriviEsito(true, '');
+  ['#avanti', '#rivedi'].forEach(k => { $(k).hidden = true; $(k).disabled = false; }); const bc = $('#btnContinua'); if(bc) bc.remove(); }
+function mostra(){
+  pulisci(); window.scrollTo(0, 0); const g = GEN;
+  if(passo >= SEQ.length) return fine();
+  const x = SEQ[passo]; $('#sez').textContent = x.sez;
+  /* numero su ogni schermata, anche le animazioni (utente 2/12/2026: "Se tu su Unity mi mettessi il numero degli esercizi, io potrei anche dirti quale esercizio precisamente è") */
+  const NUM = `Esercizio ${passo + 1} di ${SEQ.length}` + (x.ripetuta ? ' · di nuovo' : '');
+  if(x.tipo === 'anim'){ $('#conta').textContent = NUM;
+    $('#desc').innerHTML = x.desc.map(r => '<div>' + r + '</div>').join('');
+    $('#note').innerHTML = x.note ? '<div class="note-tit">Note</div>' + teoria(x.note) : '';
+    x.prepara();
+    if(x.statica) return mostraAvanti();
+    const fatto = gg => { if(!vivo(gg)) return; $('#rivedi').hidden = false; mostraAvanti(); };
+    $('#rivedi').onclick = () => { $('#rivedi').hidden = true; $('#avanti').hidden = true; const bc = $('#btnContinua'); if(bc) bc.remove(); GEN++; const gg = GEN; x.prepara(); x.gira(gg).then(() => fatto(gg)); };
+    x.gira(g).then(() => fatto(g)); return; }
+  $('#conta').textContent = NUM;
+  $('#domanda').innerHTML = x.q.map((t, i) => '<p>' + (i === 0 ? (passo + 1) + '. ' : '') + t + '</p>').join('');
+  if(x.quattro) return quattro(x);
+  if(x.prepara) x.prepara();
+  scelte(x);
+  /* se la scena mostra il problema, prima si preme ▶ Play: le risposte restano spente finché la scena non è finita */
+  if(x.primaPlay){ const bl = [...$('#scelte').children]; bl.forEach(b => { b.disabled = true; b.classList.add('bloccata'); });
+    x.primaPlay(g).then(() => { if(vivo(g)) bl.forEach(b => { b.disabled = false; b.classList.remove('bloccata'); }); }); }
+}
+function fine(){ $('#conta').textContent = ''; $('#sez').textContent = '';
+  $('#intro').innerHTML = `<div class="finale"><div class="grande">Bravissimo!</div><p style="font-size:22px">Hai terminato l'esercizio.</p><p style="font-size:22px;margin-top:18px">Adesso la parte 2.</p><a class="btn btn-avanti" id="continua" href="parte-2.html" style="display:inline-block;margin-top:16px;text-decoration:none">Continua ▶</a></div>`; }
+$('#avanti').onclick = () => { passo++; mostra(); };
+let confRic = null; const rb = $('#ricomincia');
+$('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? Tocca ancora'; confRic = setTimeout(() => { rb.textContent = '↺ Ricomincia'; confRic = null; }, 3000); return; } clearTimeout(confRic); confRic = null; rb.textContent = '↺ Ricomincia'; SEQ = S.slice(); passo = 0; punti = 0; mostra(); };
+SEQ = S.slice();
+mostra();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+<script id="navigazione-unica">
+/* NAVIGAZIONE UNICA ESERCIZI ONLINE - non modificare dentro le pagine: si cambia solo qui e si rimette con
+   python tools/stile-unico-esercizi.py (utente 24/11/2026, 6A: "Come si fa a ritornare indietro? Voglio ripartire da capo nella 6A, non c'è modo.").
+   Due pulsanti piccoli in alto a destra, staccati come il contatore: «◀ Indietro» (la schermata prima) e «↺ Ricomincia» (dall'inizio). */
+(function(){
+  /* l'aspetto dei pulsanti sta nello stile unico (regola 13 di stile-unico-esercizi.css) */
+  const box=document.createElement('div'); box.className='nav-unica'; box.setAttribute('aria-label','Navigazione');
+  const ind=document.createElement('button'); ind.type='button'; ind.textContent='◀ Indietro';
+  const ric=document.createElement('button'); ric.type='button'; ric.textContent='↺ Ricomincia';
+  box.append(ind,ric); document.body.appendChild(box);
+  /* «◀ Indietro» = il passo visto subito prima, uno alla volta, nell'ordine in cui il ragazzo li ha visti (motore in indietro-esercizi.js, in cima
+     alla pagina; utente 30/11/2026: "Il tasto indietro non funziona, non rispetta tutti i passaggi fatti, fa dei salti aleatori"). Prima tornava al livello
+     prima (vai(attuale-1)) o alla schermata prima della lista (passo-1): saltava tutti i passi dell'animazione e le domande del livello. */
+  const I=()=>window.EC_IND||null;
+  const aggiorna=()=>{ ind.disabled = I() ? !I().puo() : history.length<=1 };
+  ind.onclick=()=>{ if(I()){ if(I().puo())I().indietro() } else history.back(); aggiorna() };
+  if(I())I().cambia=aggiorna;
+  /* due tocchi: il primo chiede conferma, così un tocco per sbaglio non fa perdere l'esercizio (revisione bambino 24/11/2026) */
+  const dueTocchi=b=>{ let pronto=null; const scritta=b.textContent;
+    return e=>{ if(e){ e.preventDefault(); e.stopImmediatePropagation() }
+      if(!pronto){ b.textContent='↺ Sicuro? Tocca ancora'; pronto=setTimeout(()=>{b.textContent=scritta;pronto=null},3000); return }
+      try{ location.reload() }catch(_){ location.href=location.href } } };
+  ric.onclick=dueTocchi(ric);
+  /* «Ricomincia» della pagina, se c'è già, fa la stessa cosa: si tiene uno solo, e ricomincia da capo anche la lista dei passi di Indietro */
+  const suo=document.getElementById('ricomincia');
+  /* e «◀ Indietro» va accanto al suo, non sopra (pagine Unity: Ricomincia nella testata) */
+  if(suo){ ric.hidden=true; ind.className='nav-dentro'; suo.parentElement.insertBefore(ind,suo); box.hidden=true; suo.onclick=null; suo.addEventListener('click',dueTocchi(suo),true) }
+  const sc=document.getElementById('scena');
+  new MutationObserver(aggiorna).observe(sc||document.querySelector('main')||document.body,{childList:true,subtree:!sc});
+  aggiorna();
+})();
+/* scelta cliccata: bordo giallo fermo (regola 19 dello stile unico; utente 24/11/2026, 7A) */
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.scelte button,#scelte button,.tipi button,.opzioni button');if(!b)return;
+  var c=b.parentElement;c.querySelectorAll('button.cliccata').forEach(function(x){x.classList.remove('cliccata')});b.classList.add('cliccata')},true);
+/* BOTTONE UNICO, due gradini (utente 27/11/2026, dopo la U4: "parti con l'illuminazione che c'era prima… l'illuminazione diventa più imponente… dopo magari 10 secondi").
+   Niente più scheda scura né mano (utente 28/11/2026: "la manina che oscura tutto, eccetera, quella la leviamo. Levalo da tutti gli esercizi, sia di Unity che di Roblox").
+   Bottone unico = un solo bottone acceso e visibile sullo schermo (esclusi «◀ Indietro», «↺ Ricomincia» e «Aiuto») e nessuna risposta da scegliere.
+   Il bottone unico prende la classe bottone-unico (illuminazione di prima); dopo FORTE_MS senza clic anche unico-forte (bagliore forte, regola 20 dello stile unico).
+   Il timer riparte a ogni nuovo bottone unico e a ogni clic su un bottone.
+   Bagliore forte dopo 20 secondi, Roblox e Unity (utente 30/11/2026, 5A «Chi brilla?» col tema scuro: "Perché il pulsante comincia a pulsare appunto da subito?
+   … comincia subito, poi diventa molto forte dopo 20 secondi. Invece qua subito parte fortissimo. Cambia le regole e mettela a tutti quanti").
+   Il conto riparte anche quando la pagina torna davanti (scheda cambiata o finestra ridotta): prima il tempo passato in un'altra scheda contava,
+   e al ritorno il bottone era già fortissimo. */
+(function(){
+  var FORTE_MS=20000;
+  var unico=null, dal=0, testo='';
+  /* RISPOSTE DA SCEGLIERE: dopo RISPOSTE_MS senza clic si illuminano tutte insieme, allo stesso modo, senza mano
+     (utente 28/11/2026: "forse dovresti far illuminare le risposte tutte quante… non la mettere in questo caso la mano, sennò potremmo
+     influenzare le risposte. Metti solamente dopo 15 secondi un segnale che si illumina." e "Questa è un'altra logica che va applicata un po' a tutto"). */
+  var RISPOSTE_MS=15000, firmaR='', dalR=0, accese=[];
+  function spegniRisposte(){ accese.forEach(function(x){ x.classList.remove('risposte-richiamo'); }); accese=[]; }
+  function giroRisposte(){
+    var acc=unico?[]:[].filter.call(document.querySelectorAll('button'),function(b){ return !b.disabled&&!b.classList.contains('aspetta-scrittura')&&!escluso(b)&&visibile(b); });
+    if(acc.length<2){ spegniRisposte(); firmaR=''; return; }
+    var f=acc.map(function(b){ return b.textContent; }).join('|');
+    if(f!==firmaR){ firmaR=f; dalR=Date.now(); spegniRisposte(); }
+    if(Date.now()-dalR>=RISPOSTE_MS){ spegniRisposte(); acc.forEach(function(b){ b.classList.add('risposte-richiamo'); }); accese=acc; }
+  }
+  function visibile(e){ if(!e.getClientRects().length)return false; var s=getComputedStyle(e); return s.visibility!=='hidden'&&s.display!=='none'&&e.closest('[hidden]')===null; }
+  /* esclusi anche i pallini dei livelli in alto (Roblox: «1 · A cosa serve», «2 · La funzione»…): servono a saltare, non sono la strada */
+  function escluso(b){ return !!(b.closest('.nav-unica')||b.closest('.livelli')||b.classList.contains('pallino')||b.classList.contains('nav-dentro')||b.id==='ricomincia'||b.classList.contains('btn-aiuto')||b.classList.contains('secondario')||/aiuto|ricomincia|indietro/i.test(b.textContent||'')); }
+  /* risposte che non sono bottoni (zone del disegno di Studio o di Unity da cliccare): qualunque cosa visibile con la manina del clic */
+  function zoneDaCliccare(){
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT), e;
+    while((e=w.nextNode())){
+      if(e.closest('button,.nav-unica,a,label,summary'))continue;
+      if(getComputedStyle(e).cursor==='pointer'&&visibile(e)){ var r=e.getBoundingClientRect(); if(r.width>4&&r.height>4)return true; }
+    }
+    return false;
+  }
+  function trova(){
+    var acc=[].filter.call(document.querySelectorAll('button'),function(b){ return !b.disabled&&!b.classList.contains('aspetta-scrittura')&&!escluso(b)&&visibile(b); });
+    if(acc.length!==1)return null;
+    /* l'ultima risposta rimasta accesa dopo gli errori resta una risposta: le risposte non pulsano mai (regola del bottone obbligato, utente 24/11/2026) */
+    var r=acc[0], pa=r.parentElement;
+    /* «stesso tipo» = stesse classi, tolte quelle di stato: un Avanti accanto alle risposte sbagliate resta un Avanti */
+    var tipo=function(x){ return [].filter.call(x.classList,function(c){ return !/^(errata|giusta|cliccata|bottone-unico|unico-forte|acceso|spenta|pulsa|invita)$/.test(c); }).sort().join(' '); };
+    if(r.closest('.scelte,#scelte,.tipi,.opzioni,.risposte')||(pa&&[].some.call(pa.children,function(x){ return x!==r&&x.tagName==='BUTTON'&&x.classList.contains('errata')&&tipo(x)===tipo(r); })))return null;
+    /* una casella da scrivere, un menu o un pezzo da trascinare è una risposta da dare: niente bottone unico */
+    var altre=[].some.call(document.querySelectorAll('input:not([type=hidden]),select,textarea,[draggable=true],[contenteditable=true]'),function(e){ return !e.disabled&&visibile(e)&&!e.closest('.nav-unica'); });
+    return (altre||zoneDaCliccare())?null:acc[0];
+  }
+  /* PRIMA SI SCRIVE, POI SI CONTROLLA: «Controlla» resta spento (grigio, fermo) finché nel suo riquadro c'è una casella da scrivere ancora vuota;
+     si accende solo dopo che il ragazzo ha scritto (utente 29/11/2026, 5B: "devono brillare solamente i passi obbligati, ma qua non c'è un passo obbligato,
+     perché bisogna prima scrivere" · "Deve cominciare a illuminarsi solamente dopo che ha scritto il testo"). Roblox e Unity, tutti gli esercizi. */
+  function casellaVuota(b){
+    for(var c=b.parentElement;c&&c!==document.documentElement;c=c.parentElement){
+      var ii=[].filter.call(c.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]),textarea'),function(e){ return !e.disabled&&!e.readOnly&&visibile(e)&&!e.closest('.nav-unica'); });
+      if(ii.length)return ii.some(function(e){ return !e.value.trim(); });
+      if(c.classList&&(c.classList.contains('giro')||c.classList.contains('domanda-box')))return false;
+    }
+    return false;
+  }
+  function giroScrittura(){
+    [].forEach.call(document.querySelectorAll('button'),function(b){
+      var aspetta=!b.disabled&&!escluso(b)&&/^\s*(controlla|verifica)\b/i.test(b.textContent||'')&&casellaVuota(b);
+      b.classList.toggle('aspetta-scrittura',aspetta);
+      if(aspetta)b.setAttribute('aria-disabled','true'); else if(b.getAttribute('aria-disabled')==='true')b.removeAttribute('aria-disabled');
+    });
+  }
+  function giro(){
+    var b=trova();
+    if(unico&&unico!==b){ unico.classList.remove('bottone-unico','unico-forte'); }
+    if(b!==unico||(b&&b.textContent!==testo)){ unico=b; testo=b?b.textContent:''; dal=Date.now(); }
+    if(!b)return;
+    b.classList.add('bottone-unico');
+    /* il bottone si ingrandisce pulsando: vicino al bordo dello schermo cresce verso l'interno, così non esce dalla pagina */
+    var rb=b.getBoundingClientRect(); b.style.transformOrigin = rb.left<30 ? 'left center' : (innerWidth-rb.right<30 ? 'right center' : '');
+    b.classList.toggle('unico-forte', Date.now()-dal>=FORTE_MS);
+  }
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('button')){ dal=Date.now(); dalR=Date.now(); spegniRisposte(); if(unico)unico.classList.remove('unico-forte'); } },true);
+  document.addEventListener('input',giroScrittura,true);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ dal=Date.now(); dalR=Date.now(); spegniRisposte(); if(unico)unico.classList.remove('unico-forte'); } });
+  setInterval(function(){ giroScrittura(); giro(); giroRisposte(); },250); giroScrittura(); giro();
+})();
+</script><!-- /navigazione-unica -->
+</body></html>
