@@ -132,7 +132,7 @@
 </script><!-- /indietro-unico --><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Scrivere il codice giusto 3A</title>
+<title>Palestra di Roblox 3</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
 /* Layout: un livello alla volta; ogni domanda ha accanto il suo Esploratore (come in Studio), il codice grande e, se c'è, la foto vera del gioco */
@@ -366,7 +366,7 @@ button.primo:not(.secondario) i,button.primo:not(.secondario) em,button.primo:no
 
 <div class="wrap">
   <header>
-    <h1>Scrivere il codice giusto</h1>
+    <h1>Palestra di Roblox 3</h1>
     <p class="lezione">Esercizio online · Lezione 3A</p>
     <nav class="livelli" id="livelli" aria-label="Livelli"></nav>
   </header>
@@ -706,8 +706,191 @@ LIVELLI.push({nome:'Correggi',titolo:'',missione:'',costruisci(m,fine){
 
 /* ---------- Codice sempre formattato come codice, e codice mai tagliato ---------- */
 const CODICE=/(local \w+ = workspace(?:\.\w+)+|script\.Parent(?:\.[A-Za-z]+)*(?::Connect\(\w*\))?(?: ?= ?(?:Enum\.Material\.\w+|\d+(?:\.\d+)?|true|false))?|workspace(?:\.\w+)+|task\.wait\(\d*\)|\b(?:porta|luce)\.(?:Transparency|CanCollide|Enabled)(?: ?= ?(?:\d+(?:\.\d+)?|true|false))?|\b(?:Transparency|CanCollide|Material|Touched|Connect|PointLight|Enabled)\b(?: ?= ?(?:Enum\.Material\.\w+|\d+(?:\.\d+)?|true|false))?|Enum\.Material\.\w+|\b(?:true|false)\b|\btask\.wait\b|\btask\.|\btask\b|\bscript\b|\bParent\b|\bwait\b)/g;
+/* spiega-collisione:inizio */
+/* Spiegazioni animate di CanCollide, «Nega», «Gruppo» e «Unione» (utente 10/12/2026, dalla sua lavagna: «il computer ha due
+   informazioni, una l'immagine e una la collisione»; bozza approvata: «Ok, falle»). Si inserisce nelle Palestre di Roblox 3 (CanCollide) e 4 (Nega, Gruppo, Unione), come chiesto dall'utente
+   il 10/12/2026 («nella 3 e nella 4»)
+   con tools/inserisci-spiega-collisione.py: dopo una modifica qui si rilancia quello.
+   Differenza dalla bozza: Gruppo/Unione a confronto con lo SPOSTARE e non col colorare (il colore di un'unione dipende da
+   UsePartColor: non è certo, nota di Anna Maria in EIN-2600). */
+function spiegaCollisione(palestra){
+  const BLU='#1d4ed8', FUC='#CC1BA8', INK='#222', ROSSO='#c62828', VERDE='#1b7f3b';
+  const i=t=>'<i>'+t+'</i>';
+  const css=document.createElement('style');
+  css.textContent='.cc-passo{display:flex;flex-direction:column;align-items:center;gap:16px}'+
+    '.cc-frase{margin:0;font-size:22px;line-height:1.6;text-align:left;align-self:stretch}'+
+    '.cc-scena{width:100%;max-width:560px;height:auto;max-height:46vh;background:#fff;border-radius:12px;display:block;margin:6px auto}'+
+    '.cc-scena .muovi{transition:transform 1.3s ease-in-out,opacity 1s ease}'+
+    '.cc-tasti{display:flex;gap:14px;justify-content:center;min-height:96px;align-items:center}'+
+    '.cc-frase i,.domanda .testo i,.domanda>p i{color:#1d4ed8}'+
+    '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cc-frase i,:root:not([data-theme="light"]) .domanda i{color:#8AB4FF}}';
+  document.head.appendChild(css);
+
+  /* ---------- i disegni ---------- */
+  const svg=(corpo,h=225)=>`<svg class="cc-scena" viewBox="0 0 500 ${h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`+
+    `<line x1="0" y1="176" x2="500" y2="176" stroke="#999" stroke-width="3"/>${corpo}</svg>`;
+  const scritta=(x,y,t,c=INK,s=20)=>`<text x="${x}" y="${y}" font-size="${s}" font-weight="700" text-anchor="middle" fill="${c}">${t}</text>`;
+  const g=(id,corpo,stile='')=>`<g class="muovi" data-g="${id}" style="${stile}">${corpo}</g>`;
+  const omino=x=>`<g transform="translate(${x},0)" stroke="#555" stroke-width="7" fill="none" stroke-linecap="round">`+
+    '<circle cx="0" cy="52" r="20" fill="#bbb"/><path d="M0 72V125M-32 92H32M0 125L-24 170M0 125L24 170"/></g>';
+  const blocco=x=>`<rect x="${x-48}" y="20" width="96" height="156" rx="4" fill="rgba(29,78,216,.12)" stroke="${BLU}" stroke-width="4" stroke-dasharray="11 7"/>`;
+  const tu=x=>`<g transform="translate(${x},0)"><rect x="-13" y="74" width="26" height="26" rx="4" fill="#f2c79b"/>`+
+    `<rect x="-18" y="102" width="36" height="38" rx="4" fill="${BLU}"/><rect x="-16" y="141" width="13" height="33" fill="#333"/><rect x="3" y="141" width="13" height="33" fill="#333"/>`+
+    '<circle cx="3" cy="85" r="2.5" fill="#222"/><circle cx="10" cy="85" r="2.5" fill="#222"/><text x="0" y="66" font-size="18" text-anchor="middle" fill="#222">tu</text></g>';
+  const freccia=(x1,x2,y)=>`<path d="M${x1} ${y}H${x2}" stroke="${FUC}" stroke-width="6" fill="none"/><path d="M${x2} ${y-10}L${x2+16} ${y}L${x2} ${y+10}Z" fill="${FUC}"/>`;
+  const muro=x=>`<rect x="${x-16}" y="45" width="32" height="130" fill="#c98b5a" stroke="#8a5a34" stroke-width="3"/>`;
+  const casa='<rect x="40" y="40" width="240" height="135" fill="#c98b5a" stroke="#8a5a34" stroke-width="3"/>';
+  const porta=(f,c)=>`<rect x="125" y="72" width="70" height="104" fill="${f}" stroke="${c}" stroke-width="4"/>`;
+  const buco=porta('#fff','#8a5a34');
+  const righe=(x,y,voci,blu=[])=>{ let o=`<rect x="${x}" y="${y}" width="180" height="${36+32*voci.length}" fill="#fff" stroke="#666" stroke-width="2"/>`+
+      `<text x="${x+10}" y="${y+22}" font-size="16" font-weight="700" fill="#222">Esploratore</text>`;
+    voci.forEach(([r,v],k)=>{ const yy=y+31+32*k; if(blu.includes(v))o+=`<rect x="${x+4}" y="${yy}" width="172" height="28" fill="#cfe0ff"/>`;
+      o+=`<text x="${x+14+22*r}" y="${yy+21}" font-size="19" fill="#222">${v}</text>`; });
+    return o; };
+  const torre=(x,f='#9aa0a6')=>`<rect x="${x-24}" y="76" width="48" height="99" fill="${f}" stroke="#555" stroke-width="3"/>`;
+  const lampada=(x,f='#7fd0e8')=>`<circle cx="${x}" cy="54" r="23" fill="${f}" stroke="#555" stroke-width="3"/>`;
+  const faro=x=>torre(x)+lampada(x);
+
+  /* ---------- un passo alla volta: frase, disegno, un solo bottone ---------- */
+  function passi(m,lista,dopo){
+    const box=document.createElement('div'); box.className='cc-passo'; m.appendChild(box);
+    let k=0;
+    const mostra=()=>{
+      const p=lista[k];
+      box.innerHTML=`<p class="cc-frase">${p.frase}</p>${p.figura}<div class="cc-tasti"></div>`;
+      const tasti=box.querySelector('.cc-tasti'), q=n=>box.querySelector(`[data-g="${n}"]`);
+      const avanti=()=>{ k++; if(k<lista.length){ mostra(); box.scrollIntoView({block:'nearest',behavior:'smooth'}) } else dopo(box); };
+      const finito=()=>{ if(k===lista.length-1){ tasti.remove(); dopo(null); return }
+        tasti.innerHTML='<button type="button" class="primo avanti">Avanti ▶</button>'; tasti.firstChild.onclick=avanti; };
+      const azioni=(p.azioni||[]).slice();
+      const prossima=()=>{
+        if(!azioni.length){ finito(); return }
+        const [nome,fai,attesa]=azioni.shift();
+        tasti.innerHTML=`<button type="button" class="primo avanti invita">${nome}</button>`;
+        tasti.firstChild.onclick=()=>{ tasti.innerHTML=''; fai(q,box); setTimeout(prossima,attesa||1500); };
+      };
+      p.entra&&setTimeout(()=>p.entra(q,box),150);
+      prossima();
+    };
+    mostra();
+  }
+  const sposta=(x,y=0)=>`translate(${x}px,${y}px)`;
+  const cammina=(quanto)=>['▶ Cammina',q=>{ q('tu').style.transform=sposta(quanto) },1800];
+
+  /* ---------- CanCollide ---------- */
+  const collisione=[
+    {frase:'Di ogni oggetto il computer tiene <b>due cose</b>.<br><b>Immagine</b> = quello che vedi.',
+     figura:svg(omino(135)+scritta(135,208,'IMMAGINE'))},
+    {frase:'La seconda cosa è la <b>collisione</b>.<br><b>Collisione</b> = il blocco che ti ferma.',
+     figura:svg(omino(135)+scritta(135,208,'IMMAGINE')+g('b',blocco(365)+scritta(365,208,'COLLISIONE',BLU),'opacity:0')),
+     entra:q=>{ q('b').style.opacity=1 }},
+    {frase:`Questa ${i('Statua')} ha <b>solo l’immagine</b>.<br>Se cammini verso la ${i('Statua')},<br>ci <b>passi attraverso</b>.`,
+     figura:svg(omino(260)+g('tu',tu(70))+scritta(260,208,'solo immagine')), azioni:[cammina(360)]},
+    {frase:`Adesso il <b>blocco di collisione</b><br><b>avvolge</b> l’immagine della ${i('Statua')}.`,
+     figura:svg(omino(260)+g('b',blocco(260),`transform:${sposta(0,-190)}`)+scritta(260,208,'immagine + collisione',BLU)),
+     entra:q=>{ q('b').style.transform=sposta(0) }},
+    {frase:`Se cammini verso la ${i('Statua')},<br>ci <b>sbatti contro</b>.`,
+     figura:svg(omino(300)+blocco(300)+g('tu',tu(60))+g('bonk',scritta(180,50,'BONK!',ROSSO,34),'opacity:0')+scritta(300,208,'immagine + collisione',BLU)),
+     azioni:[['▶ Cammina',q=>{ q('tu').style.transform=sposta(172); setTimeout(()=>{ q('bonk').style.opacity=1; q('tu').style.transform=sposta(145) },1300) },2300]]},
+    {frase:`${i('CanCollide')} decide se l’oggetto ti ferma.<br><b>false</b> = ci passi attraverso.<br><b>true</b> = ti ferma.`,
+     figura:svg(omino(250)+g('b',blocco(250))+g('v',scritta(250,214,'CanCollide = true',VERDE,26))+g('f',scritta(250,214,'CanCollide = false',ROSSO,26),'opacity:0'),232),
+     azioni:[['false',q=>{ q('b').style.opacity=0; q('v').style.opacity=0; q('f').style.opacity=1 }],
+             ['true',q=>{ q('b').style.opacity=1; q('f').style.opacity=0; q('v').style.opacity=1 }]]},
+    {frase:`Anche la ${i('Barriera')} può avere solo l’immagine.<br>Con CanCollide = false la vedi,<br>ma ci passi attraverso.`,
+     figura:svg(muro(260)+g('tu',tu(60))+scritta(260,30,'CanCollide = false',ROSSO,22)+scritta(260,208,'Barriera')), azioni:[cammina(370)]}
+  ];
+
+  /* ---------- domande: il disegno sta dentro il testo, così torna con la domanda ripetuta ---------- */
+  function domande(m,lista,fine){
+    const chiedi=(dove,x,conta,quando)=>{
+      window.scelta(dove,{conta,testo:x.righe.join('<br>')+x.figura,opzioni:x.opzioni,giusta:x.giusta,siMsg:x.si,noMsg:()=>x.no,quando});
+      dove.lastElementChild&&dove.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
+    };
+    /* nelle pagine con la coda (Palestra 4) la risposta sbagliata non chiama «quando»: senza coda() il ragazzo resta bloccato */
+    if(typeof coda==='function'){ coda(lista,(x,conta,avanti)=>chiedi(RIP_CONT||m,x,conta,avanti),fine); return }
+    let k=0;
+    const prossima=()=>{
+      if(k>=lista.length){ fine(); return }
+      const x=lista[k++];
+      chiedi(m,x,k+' di '+lista.length,()=>setTimeout(prossima,600));
+    };
+    prossima();
+  }
+  const dCollisione=[
+    {righe:['Cammini verso le due statue.','Quale ti ferma?'],
+     figura:svg(omino(135)+omino(365)+scritta(135,206,'CanCollide',INK,24)+scritta(135,232,'= false',ROSSO,24)+scritta(365,206,'CanCollide',INK,24)+scritta(365,232,'= true',VERDE,24),240),
+     opzioni:['la statua di sinistra','la statua di destra'],giusta:'la statua di destra',
+     si:'Giusto! Con true il blocco c’è e ti ferma.',no:'No.'},
+    {righe:[`La ${i('Porta')} ha CanCollide = false.`,'Se ci cammini contro, cosa succede?'],
+     figura:svg(`<g transform="translate(110,0)">${porta('#c98b5a','#8a5a34')}<circle cx="182" cy="126" r="5" fill="#222"/></g>`+tu(100)+scritta(270,208,'Porta')),
+     opzioni:['ci passi attraverso','ci sbatti contro','la Porta diventa invisibile'],giusta:'ci passi attraverso',
+     si:'Giusto! La Porta si vede ancora, ma il blocco non c’è.',no:'No.'},
+    {righe:[`La ${i('Statua')} ti ferma.`,'Tuttavia noi vogliamo passarci attraverso.','Come facciamo? Per CanCollide scegli:'],
+     figura:svg(omino(300)+blocco(300)+tu(180)), opzioni:['true','false'],giusta:'false',
+     si:'Giusto! false toglie il blocco.',no:'No.'}
+  ];
+
+  /* ---------- Nega ---------- */
+  /* «Muro» sta sul marrone, «Taglio» fuori dalla casa con la freccia sul pezzo piccolo: non deve sembrare il nome del muro */
+  const nomeMuro=x=>scritta(x,66,'Muro');
+  const nomeTaglio=scritta(436,100,'Taglio',BLU)+`<path d="M398 118H312" stroke="${FUC}" stroke-width="6" fill="none"/><path d="M312 108L292 118L312 128Z" fill="${FUC}"/>`;
+  const nega=[
+    {frase:`Il muro è chiuso.<br>Tuttavia noi vogliamo entrare in casa.<br>Come facciamo? Un buco, con ${i('Nega')} e ${i('Unione')}.`,
+     figura:svg(`<g transform="translate(120,0)">${casa}</g>`+nomeMuro(200)+g('tu',tu(60))),
+     azioni:[['▶ Cammina',q=>{ q('tu').style.transform=sposta(78); setTimeout(()=>{ q('tu').style.transform=sposta(52) },1300) },2100]]},
+    {frase:`Serve un secondo blocco, ${i('Taglio')}.<br>Si mette dentro il muro,<br>dove vogliamo il buco.`,
+     figura:svg(`<g transform="translate(90,0)">${casa}</g>`+nomeMuro(172)+g('t',`<g transform="translate(90,0)">${porta('#a3a2a5','#555')}</g>`,`transform:${sposta(220,-40)}`)+g('et',nomeTaglio,'opacity:0')),
+     entra:q=>{ q('t').style.transform=sposta(0); setTimeout(()=>{ q('et').style.opacity=1 },1300) }},
+    {frase:`Se scegli ${i('Taglio')} e clicchi ${i('Nega')},<br>lo segni come pezzo da togliere.<br>Per questo diventa <b>rosa</b>.`,
+     figura:svg(`<g transform="translate(90,0)">${casa}${porta('#a3a2a5','#555')}${g('r',porta('#f48fb1','#ad1457'),'opacity:0')}</g>`+nomeMuro(172)+nomeTaglio),
+     azioni:[['Nega',q=>{ q('r').style.opacity=1 }]]},
+    {frase:`Se scegli ${i('Muro')} e ${i('Taglio')} con CTRL<br>e poi clicchi ${i('Unione')},<br>il rosa sparisce e resta il <b>buco</b>.`,
+     figura:svg(casa+g('buco',buco,'opacity:0')+g('r',porta('#f48fb1','#ad1457'))+g('righe',righe(305,56,[[0,'Muro'],[0,'Taglio']],['Muro','Taglio']))),
+     azioni:[['Unione',q=>{ q('buco').style.opacity=1; q('r').style.transform=sposta(130,-20); q('r').style.opacity=0; q('righe').innerHTML=righe(305,56,[[0,'Union']]) },1700]]},
+    {frase:'Nel buco il muro non c’è più.<br>Non si vede e non ti ferma.<br>Se cammini, <b>entri in casa</b>.',
+     figura:svg(`<g transform="translate(100,0)">${casa}${buco}</g>`+g('tu',tu(50))), azioni:[cammina(210)]}
+  ];
+  const muroTaglio=(f,c)=>svg(`<g transform="translate(90,0)">${casa}${porta(f,c)}</g>`+nomeMuro(172)+nomeTaglio);
+  const dNega=[
+    {righe:[`Hai scelto ${i('Taglio')}, grigio, dentro il muro.`,'Tuttavia noi vogliamo il buco.','Come facciamo? Quale pulsante prima?'],
+     figura:muroTaglio('#a3a2a5','#555'), opzioni:['Unione','Nega','Ancora'],giusta:'Nega',
+     si:'Giusto! Prima Nega: Taglio diventa un pezzo da togliere.',no:'No.'},
+    {righe:[`${i('Taglio')} è già rosa.`,'Tuttavia noi vogliamo il buco.','Come facciamo? Quale pulsante adesso?'],
+     figura:muroTaglio('#f48fb1','#ad1457'), opzioni:['Nega','Ancora','Unione'],giusta:'Unione',
+     si:'Giusto! Unione toglie il pezzo rosa.',no:'No: il buco compare solo unendo muro e Taglio.'}
+  ];
+
+  /* ---------- Gruppo e Unione ---------- */
+  const gruppo=[
+    {frase:`Se scegli ${i('Torre')} e ${i('Lampada')}<br>e clicchi ${i('Gruppo')},<br>restano <b>due pezzi</b>, insieme.`,
+     figura:svg(faro(120)+g('righe',righe(280,36,[[0,'Torre'],[0,'Lampada']],['Torre','Lampada']))),
+     azioni:[['Gruppo',q=>{ q('righe').innerHTML=righe(280,36,[[0,'Model'],[1,'Torre'],[1,'Lampada']]) }]]},
+    {frase:`Se invece clicchi ${i('Unione')},<br>diventano <b>un pezzo solo</b>.<br>Resta una sola riga: ${i('Union')}.`,
+     figura:svg(faro(120)+g('righe',righe(280,52,[[0,'Torre'],[0,'Lampada']],['Torre','Lampada']))),
+     azioni:[['Unione',q=>{ q('righe').innerHTML=righe(280,52,[[0,'Union']]) }]]},
+    {frase:`Con ${i('Gruppo')}, se scegli ${i('Lampada')} nell’Esploratore,<br>puoi spostare solo lei.<br>Con ${i('Unione')} si sposta <b>tutto insieme</b>.`,
+     figura:svg(torre(110)+g('l1',lampada(110))+g('u',faro(340))+scritta(125,208,'Gruppo',BLU)+scritta(375,208,'Unione',BLU)),
+     azioni:[['Sposta ▶',q=>{ q('l1').style.transform=sposta(75); q('u').style.transform=sposta(75) },1700]]}
+  ];
+  const dGruppo=[
+    {righe:[`${i('Torre')} e ${i('Lampada')} devono stare insieme.`,`Tuttavia noi vogliamo spostare solo la ${i('Lampada')}.`,'Come facciamo? Quale pulsante?'],
+     figura:svg(faro(250)), opzioni:['Unione','Gruppo'],giusta:'Gruppo',
+     si:'Giusto! Nel gruppo la Lampada resta un pezzo a parte.',no:'No: con Unione diventano un pezzo solo.'}
+  ];
+
+  /* ---------- dove vanno ---------- */
+  const livello=(nome,costruisci)=>({nome,titolo:'',missione:'',costruisci});
+  const spiega=p=>(m,fine)=>passi(m,p,()=>fine());
+  if(palestra===3)LIVELLI.splice(0,0,livello('Collisione',spiega(collisione)),
+    livello('Ci passi?',(m,fine)=>domande(m,dCollisione,fine)));
+  if(palestra===4)LIVELLI.splice(0,0,livello('Nega',spiega(nega)),livello('Fai il buco',(m,fine)=>domande(m,dNega,fine)),
+    livello('Gruppo',spiega(gruppo)),livello('Quale pulsante?',(m,fine)=>domande(m,dGruppo,fine)));
+}
+
+spiegaCollisione(3);
+/* spiega-collisione:fine */
 function formatta(radice){
-  const w=document.createTreeWalker(radice,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('code,pre,button,input,script,style,.esploratore,figcaption,.pallino,h1')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const w=document.createTreeWalker(radice,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('svg,code,pre,button,input,script,style,.esploratore,figcaption,.pallino,h1')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
   const nodi=[]; while(w.nextNode())nodi.push(w.currentNode);
   nodi.forEach(n=>{ const t=n.nodeValue; CODICE.lastIndex=0; if(!CODICE.test(t))return; CODICE.lastIndex=0;
     const f=document.createDocumentFragment(); let k=0; t.replace(CODICE,(mm,_g,off)=>{f.append(t.slice(k,off));const c=document.createElement('code');c.className='in';c.textContent=mm;f.append(c);k=off+mm.length;return mm});
