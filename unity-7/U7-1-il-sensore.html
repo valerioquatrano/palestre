@@ -1104,13 +1104,16 @@ function mostra(){
   else { PLAY_VAI(); accendiArea(true); }
 }
 function fine(){ $('#conta').textContent = ''; $('#sez').textContent = '';
-  $('#intro').innerHTML = `<div class="finale"><div class="grande">Bravissimo!</div><p style="font-size:22px">Hai terminato l'esercizio.</p><div style="margin:18px auto 0;max-width:560px;border:4px solid #FFC300;border-radius:12px;background:#FFF8DC;padding:16px 20px"><div style="font-size:30px;font-weight:800">🙋 Chiama l'insegnante</div></div></div>`; }
+  $('#intro').innerHTML = `<div class="finale"><div class="grande">Bravissimo!</div><p style="font-size:22px">Hai terminato l'esercizio.</p><p style="font-size:22px;margin-top:18px">Adesso: <b>Il domino</b></p><a class="btn btn-avanti pulsa" id="continua" href="U7-il-domino.html" style="display:inline-block;margin-top:16px;text-decoration:none">Continua ▶</a></div>`;
+  (function(u){ let resto = 4000; const t = setInterval(() => { if(!document.getElementById('continua')){ clearInterval(t); return; } if(document.visibilityState !== 'visible') return; resto -= 250; if(resto <= 0){ clearInterval(t); location.href = u; } }, 250); })('U7-il-domino.html'); }
 $('#avanti').onclick = () => { passo++; mostra(); };
 let confRic = null; const rb = $('#ricomincia');
 $('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? Tocca ancora'; confRic = setTimeout(() => { rb.textContent = '↺ Ricomincia'; confRic = null; }, 3000); return; } clearTimeout(confRic); confRic = null; rb.textContent = '↺ Ricomincia'; SEQ = S.map(x => Object.assign({}, x)); passo = 0; punti = 0; mostra(); };
 SEQ = S.map(x => Object.assign({}, x));
 mostra();
 </script>
+
+
 
 
 

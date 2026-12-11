@@ -889,7 +889,7 @@ function rigaNuova(n, cls){ const r = document.createElement('div'); r.className
 const S = [
  {tipo:'anim', sez:'Il peso spostato',
   desc:["Davanti a te c'è <i>Muro</i>. Ha il <i>Rigidbody</i>, quindi la gravità lo tira giù.", "Il pallino rosso nel disegno è il punto dove sta il peso di <i>Muro</i>."],
-  lista:["<i>Center Of Mass</i> = il punto dove sta il peso.", "Base = la parte di <i>Muro</i> che tocca terra."],
+  lista:["Baricentro = il punto dove sta il peso. In Unity si chiama <i>Center Of Mass</i>.", "Base = la parte di <i>Muro</i> che tocca terra."],
   prepara(){ this.o = muro({}); },
   async gira(g){ const o = this.o;
     fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase('Guarda cosa succede.'); await gioca(o, g); if(!vivo(g)) return;
@@ -900,7 +900,7 @@ const S = [
   lista:["<i>X</i> = di lato. <i>Y</i> = in alto. <i>Z</i> = avanti e indietro.", "Con il segno meno il peso va dalla parte opposta."],
   prepara(){ this.o = muro({}); },
   async gira(g){ const o = this.o;
-    if(!await dici(g, "Nel <i>Rigidbody</i> si toglie la spunta <i>Automatic Center Of Mass</i>.", RS('auto'))) return;
+    if(!await dici(g, "Nel <i>Rigidbody</i> si toglie la spunta <i>Automatic Center Of Mass</i>, cioè il baricentro automatico.", RS('auto'))) return;
     fase(''); if(!await spuntaAuto(g, o, insMuro, false)) return;
     if(!await dici(g, "Adesso la spunta <i>Automatic Center Of Mass</i> è tolta: la casella è vuota.", RS('auto'))) return;
     fase(''); if(!await scriviPeso(g, o, [0, 0, 1])) return;
@@ -908,7 +908,7 @@ const S = [
     fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase('Guarda cosa succede.'); await gioca(o, g); if(!vivo(g)) return;
     await ultima(g, "Quindi il muro cade.", CIMA(o)); }},
  {tipo:'anim', sez:'A cosa serve Center Of Mass',
-  desc:["<i>Center Of Mass</i> è utile quando vogliamo decidere noi come un oggetto sta in equilibrio.", "Ecco tre casi in cui conviene usarlo."],
+  desc:["Il baricentro, cioè <i>Center Of Mass</i>, è utile quando vogliamo decidere noi come un oggetto sta in equilibrio.", "Ecco tre casi in cui conviene usarlo."],
   prepara(){ this.c = casi(CASI_PESO); },
   async gira(g){ const c = this.c;
     c.accendi(0); if(!await dici(g, "In un'auto da corsa il peso si mette in basso. Così fa le curve senza ribaltarsi.")) return;
@@ -992,6 +992,9 @@ $('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? T
 SEQ = S.map(x => Object.assign({}, x));
 mostra();
 </script>
+
+
+
 
 
 

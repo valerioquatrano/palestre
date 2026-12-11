@@ -906,11 +906,7 @@ const S = [
  {tipo:'q', id:15, sez:'Domanda', q:["La lastra con il <i>Rigidbody</i> cade a terra.", "Tuttavia noi vogliamo che resti ferma in aria.", "Cosa mettiamo?"],
   prepara(g){ const o = this.o = lastra({auto:false, aperto:true}); dopoPlay(g, () => gioca(o, g)); },
   s:[["<i>Freeze Position</i>: <i>Y</i>", 1, "Giusto. La lastra non può più scendere."], ["<i>Freeze Rotation</i>: <i>X</i>, <i>Y</i> e <i>Z</i>", 0, "No. Non gira, ma cade lo stesso."], ["<i>Center Of Mass</i>: <i>Y</i> 3", 0, "No. Il peso si sposta, ma la gravità la tira giù."]],
-  async dopo(g){ const o = this.o; o.reset(); capt(this, "Mettiamo la spunta <i>Y</i> di <i>Freeze Position</i>."); if(!await spuntaXYZ(g, o, 'frp', 'Y', true)) return; await gioca(o, g); if(vivo(g)) capt(this, "La spunta <i>Y</i> di <i>Freeze Position</i> è accesa: <i>Lastra</i> resta in aria."); }},
- {tipo:'q', id:16, sez:'Domanda', q:["La lastra ha <i>Freeze Position</i> <i>Y</i> e resta in aria.", "Tuttavia noi vogliamo che cada.", "Come facciamo?"],
-  prepara(){ this.o = lastra({aperto:true, frp:[false, true, false]}); },
-  s:[["Togliamo la spunta <i>Y</i> di <i>Freeze Position</i>", 1, "Giusto. La gravità la tira giù di nuovo."], ["Mettiamo <i>Mass</i> 100", 0, "No. La massa non toglie il blocco."], ["Togliamo la spunta <i>Is Kinematic</i>", 0, "No. <i>Is Kinematic</i> è già spento. Il blocco è in <i>Freeze Position</i>."]],
-  async dopo(g){ const o = this.o; capt(this, "Togliamo la spunta <i>Y</i> di <i>Freeze Position</i>."); if(!await spuntaXYZ(g, o, 'frp', 'Y', false)) return; await gioca(o, g); if(vivo(g)) capt(this, "La spunta <i>Y</i> è tolta: <i>Lastra</i> cade."); }}
+  async dopo(g){ const o = this.o; o.reset(); capt(this, "Mettiamo la spunta <i>Y</i> di <i>Freeze Position</i>."); if(!await spuntaXYZ(g, o, 'frp', 'Y', true)) return; await gioca(o, g); if(vivo(g)) capt(this, "La spunta <i>Y</i> di <i>Freeze Position</i> è accesa: <i>Lastra</i> resta in aria."); }}
 ];
 S.filter(x => x.tipo === 'q').forEach((x, i) => x.n = i + 1); const NQ = S.filter(x => x.tipo === 'q' || x.tipo === 'prova').length;
 
@@ -961,6 +957,9 @@ $('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? T
 SEQ = S.map(x => Object.assign({}, x));
 mostra();
 </script>
+
+
+
 
 
 
