@@ -1026,8 +1026,9 @@ const S = [
     if(!await poiPlay(g, "Adesso <i>Is Trigger</i> di <i>Traguardo</i> è acceso. C'è la spunta. Premi ▶ Play.", 'trig')) return;
     fase('Guarda cosa succede.'); await prova(o, g); if(!vivo(g)) return;
     if(!await dici(g, "Il personaggio passa attraverso <i>Traguardo</i>, e <i>Lampada</i> si accende.")) return;
-    if(!await dici(g, "Quindi con <i>Is Trigger</i> il <i>Box Collider</i> non ferma il personaggio.", RS('trig'))) return;
-    await ultima(g, "Però lo script sente chi entra. Per questo <i>Traguardo</i> è un sensore.", '#ins .comp[data-c="s-Accendi"]'); }},
+    if(!await dici(g, "Prima il <i>Box Collider</i> era come un muro: il personaggio sbatteva e restava fuori.", RS('bc'))) return;
+    if(!await dici(g, "Con <i>Is Trigger</i> acceso non è più un muro: il personaggio ci passa dentro.", RS('trig'))) return;
+    await ultima(g, "Però lo script si accorge di chi entra. Per questo <i>Traguardo</i> è un sensore: non blocca nessuno, ma sente chi passa.", '#ins .comp[data-c="s-Accendi"]'); }},
  /* ===== Animazione 4 · Is Kinematic ===== */
  {tipo:'anim', sez:"Is Kinematic: resta fermo dov'è", lista:LA4,
   desc:["Qui c'è <i>Lampadario</i>, fermo in aria sotto il soffitto. Ha il <i>Rigidbody</i> con <i>Use Gravity</i> acceso.", "Dopo, una palla viene lanciata contro <i>Lampadario</i>.", "Nel <i>Rigidbody</i> c'è la riga <i>Is Kinematic</i>. La sua casella è vuota."],
