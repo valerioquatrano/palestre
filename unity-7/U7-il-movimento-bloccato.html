@@ -890,12 +890,10 @@ const S = [
  {tipo:'anim', sez:'Il movimento bloccato',
   desc:["<i>Muro</i> ha il peso spostato: nella casella <i>Z</i> di <i>Center Of Mass</i> c'è 1.", "Il peso è fuori dalla base."],
   lista:["<i>Constraints</i> = i movimenti bloccati.", "<i>Freeze Position</i> = l'oggetto non si sposta. <i>Freeze Rotation</i> = l'oggetto non gira.", "Quando <i>Muro</i> cade avanti o indietro, gira intorno a <i>X</i>, l'asse rosso. Quando cade di lato, gira intorno a <i>Z</i>, l'asse blu."],
-  prepara(){ this.o = muro({auto:false, com:[0, 0, 1]}); },
+  prepara(){ this.o = muro({auto:false, com:[0, 0, 1], aperto:true, frr:[true, false, false]}); },
   async gira(g){ const o = this.o;
-    fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase('Guarda cosa succede.'); await gioca(o, g); if(!vivo(g)) return;
-    if(!await dici(g, "Il peso è fuori dalla base, quindi <i>Muro</i> gira e cade.", CIMA(o))) return;
-    o.reset(); o.st.aperto = true; insMuro(o); fase(''); if(!await spuntaXYZ(g, o, 'frr', 'X', true)) return;
-    if(!await dici(g, "Adesso la spunta <i>X</i> di <i>Freeze Rotation</i> è accesa.", RS('frr'))) return;
+    if(!await dici(g, "Con il peso fuori dalla base, <i>Muro</i> girerebbe e cadrebbe.", RS('com'))) return;
+    if(!await dici(g, "In <i>Constraints</i>, nella riga <i>Freeze Rotation</i>, la spunta <i>X</i> è accesa.", RS('frr'))) return;
     fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase('Guarda cosa succede.'); await gioca(o, g); if(!vivo(g)) return;
     if(!await dici(g, "Il peso è fuori dalla base. Il muro però non gira.", PUNTO_PESO(o))) return;
     await ultima(g, "Per questo resta in piedi.", CIMA(o)); }},
@@ -973,7 +971,6 @@ $('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? T
 SEQ = S.map(x => Object.assign({}, x));
 mostra();
 </script>
-
 
 
 
