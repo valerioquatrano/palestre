@@ -763,6 +763,23 @@ function disegnaLastra(o){ const g = o.g, st = o.st; g.innerHTML = '';
   solido(g, [-2, 2, o.alta, o.alta + .5, -2, 2], p => p);
   const n = P3(-2, o.alta + .5, 0); etichetta(g, 140, Math.max(22, n[1] - 14), '<i>Lastra</i>', n[0], n[1]);
   if(st.frp[1]){ const l = P3(0, o.alta + .25, -2); lucchetto(g, l[0], l[1] - 6); etichetta(g, 530, 40, '<i>Freeze Position: Y</i>', l[0] + 14, l[1]); } }
+/* «A cosa serve»: tre casi disegnati, uno acceso alla volta (utente 11/12/2026: dire perché è utile, quando conviene, con esempi) */
+function casi(lista){ $('#vis').innerHTML = '<div class="casi" style="max-width:640px;margin:0 auto"><svg class="scena" id="svg" viewBox="0 0 640 240" role="img" aria-label="tre casi in cui si usa" style="width:100%;height:auto;display:block;background:#DCEBFF;border-radius:8px"></svg><div class="didasc" id="didasc"></div></div>';
+  const s = $('#svg'); el('rect', {x:0, y:170, width:640, height:70, fill:'#8BB36A'}, s);
+  const R = lista.map(([nome, disegna], i) => { const x = 8 + i * 213, g = el('g', {}, s);
+    const r = el('rect', {x, y:8, width:198, height:224, rx:10, fill:'none', stroke:'#fff', 'stroke-width':3}, g); disegna(el('g', {transform:`translate(${x + 99} 170)`}, g));
+    const tx = el('text', {x:x + 99, y:212, 'text-anchor':'middle', 'font-size':TEL() ? 19 : 18, 'font-weight':800, fill:'#2C2C2C', stroke:'#fff', 'stroke-width':4, 'paint-order':'stroke'}, g); tx.textContent = nome; return r; });
+  return { accendi:i => R.forEach((r, k) => { r.setAttribute('stroke', k === i ? '#FFC300' : '#fff'); r.setAttribute('stroke-width', k === i ? 8 : 3); }) }; }
+const pezzo = (g, tag, att) => el(tag, Object.assign({stroke:'#2C2C2C', 'stroke-width':2}, att), g);
+const pesoRosso = (g, x, y) => el('circle', {cx:x, cy:y, r:7, fill:'#E63946', stroke:'#fff', 'stroke-width':2.5}, g);
+const CASI_PESO = [
+  ['Auto da corsa', g => { pezzo(g, 'path', {d:'M-70 -20 L-60 -42 L-15 -46 L5 -68 L35 -68 L50 -44 L72 -40 L72 -20 Z', fill:'#4F7BD0'}); [-42, 44].forEach(x => pezzo(g, 'circle', {cx:x, cy:-16, r:16, fill:'#333'})); pesoRosso(g, 2, -26); }],
+  ['Pupazzo', g => { pezzo(g, 'path', {d:'M-40 -34 C-40 12 40 12 40 -34 C40 -60 22 -66 16 -72 L-16 -72 C-22 -66 -40 -60 -40 -34 Z', fill:'#E9A23B'}); pezzo(g, 'circle', {cx:0, cy:-92, r:23, fill:'#F2C9A0'}); [-8, 8].forEach(x => el('circle', {cx:x, cy:-95, r:3, fill:'#2C2C2C'}, g)); pesoRosso(g, 0, -12); }],
+  ['Torre trappola', g => { pezzo(g, 'rect', {x:-26, y:-120, width:52, height:120, fill:'#8D99AE'}); [-90, -60, -30].forEach(y => el('line', {x1:-26, y1:y, x2:26, y2:y, stroke:'#56617A', 'stroke-width':2}, g)); pesoRosso(g, 44, -66); el('path', {d:'M28 -124 Q70 -112 74 -76', fill:'none', stroke:'#2C2C2C', 'stroke-width':5}, g); el('polygon', {points:'62,-82 84,-82 74,-62', fill:'#2C2C2C'}, g); }]];
+const CASI_BLOCCO = [
+  ['Personaggio', g => { pezzo(g, 'rect', {x:-22, y:-96, width:44, height:96, rx:22, fill:'#4669C8'}); el('circle', {cx:6, cy:-72, r:4, fill:'#2C2C2C'}, g); pezzo(g, 'circle', {cx:-62, cy:-52, r:16, fill:'#E8553B'}); el('line', {x1:-88, y1:-60, x2:-80, y2:-58, stroke:'#2C2C2C', 'stroke-width':3}, g); lucchetto(g, 46, -46); }],
+  ['Vista di lato', g => { [[-62, -40], [-20, -40], [-41, -78]].forEach(([x, y]) => { pezzo(g, 'rect', {x, y, width:40, height:38, fill:'#B07A45'}); el('line', {x1:x, y1:y, x2:x + 40, y2:y + 38, stroke:'#6E4A26', 'stroke-width':2}, g); }); lucchetto(g, 52, -46); }],
+  ['Piattaforma', g => { pezzo(g, 'rect', {x:-70, y:-52, width:140, height:16, fill:'#8D99AE'}); pezzo(g, 'rect', {x:-14, y:-102, width:28, height:34, rx:6, fill:'#4669C8'}); pezzo(g, 'circle', {cx:0, cy:-115, r:12, fill:'#F2C9A0'}); [-8, 8].forEach(x => el('line', {x1:x, y1:-68, x2:x, y2:-52, stroke:'#2C2C2C', 'stroke-width':7}, g)); lucchetto(g, 46, -22); }]];
 /* l'Inspector e la Hierarchy di ogni scena */
 const insMuro = o => isp('Muro', [TR(), MR(), BOX(), RB(o.st)]);
 const insLastra = o => isp('Lastra', [TR(), MR(), BOX(), RB(o.st)]);
@@ -882,6 +899,13 @@ const S = [
     fase('Premi ▶ Play.'); await premiPlay(g); if(!vivo(g)) return; fase('Guarda cosa succede.'); await gioca(o, g); if(!vivo(g)) return;
     if(!await dici(g, "Il peso è fuori dalla base. Il muro però non gira.", PUNTO_PESO(o))) return;
     await ultima(g, "Per questo resta in piedi.", CIMA(o)); }},
+ {tipo:'anim', sez:'A cosa serve Constraints',
+  desc:["<i>Constraints</i> è utile quando la fisica deve muovere un oggetto, ma non in tutti i modi.", "Ecco tre casi in cui conviene usarlo."],
+  prepara(){ this.c = casi(CASI_BLOCCO); },
+  async gira(g){ const c = this.c;
+    c.accendi(0); if(!await dici(g, "Un personaggio urtato non deve ribaltarsi. Per questo si accendono le spunte <i>X</i> e <i>Z</i> di <i>Freeze Rotation</i>.")) return;
+    c.accendi(1); if(!await dici(g, "In un gioco visto di lato le casse non devono andare in profondità. Per questo si accende la spunta <i>Z</i> di <i>Freeze Position</i>.")) return;
+    c.accendi(2); await ultima(g, "Una piattaforma sospesa non deve cadere quando ci saltiamo sopra. Per questo si accende la spunta <i>Y</i> di <i>Freeze Position</i>."); }},
  {tipo:'prova', sez:'Prova tu · Il muro che non cade',
   q:["<i>Muro</i> ha il peso spostato in avanti, quindi cade.", "Apri <i>Constraints</i>, metti la spunta <i>X</i> nella riga <i>Freeze Rotation</i> e premi ▶ Play."],
   prepara(g){ const o = this.o = muro({auto:false, com:[0, 0, 1], clicCon:true});
@@ -949,6 +973,10 @@ $('#ricomincia').onclick = () => { if(!confRic){ rb.textContent = '↺ Sicuro? T
 SEQ = S.map(x => Object.assign({}, x));
 mostra();
 </script>
+
+
+
+
 
 
 
