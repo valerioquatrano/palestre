@@ -486,7 +486,7 @@ const SPIEGA=[
  {t:'La variabile',h:'<p>Una <b>variabile</b> è una scatola con un nome.<br>Nella scatola '+np('passo')+' mettiamo un numero.</p>'
    +'<div class="cols"><div class="leggi">'+pila(AVVIO,porta('passo','6'),veloce('passo'))+'</div><div class="dopo">'+foto('zombie','Con 6 nella scatola lo zombie cammina piano.')+'</div></div>'},
  {t:'La funzione',h:'<p>Una <b>funzione</b> è un gruppo di blocchi con un nome.<br>Il nome di questa è '+np('apri')+'.</p>'
-   +'<div class="cols"><div class="leggi">'+pila(defin('apri'),tra('1'),urta('no'))+'</div><p class="dopo">La trasparenza a 1 non fa vedere il cancello.<br>«si può urtare: no» fa passare lo zombie.</p></div>'},
+   +'<div class="cols"><div class="leggi">'+pila(defin('apri'),tra('1'),urta('no'))+'</div><p class="dopo">La trasparenza a 1 non fa vedere il cancello.<br>La trasparenza a 0 lo fa vedere.<br>«si può urtare: no» fa passare lo zombie.</p></div>'},
  {t:'L’evento',h:'<p>Il blocco giallo è un <b>evento</b>.<br>Quando tocchi il pulsante, il computer legge la funzione '+np('accendi')+'.</p>'
    +'<div class="cols"><div class="leggi">'+pila(PULS,chiama('accendi'))+pila(defin('accendi'),luce('accesa'),ora('0'))+'</div><div class="dopo">'+foto('notte','Il faro si accende e arriva la notte.')+'</div></div>'}
 ];
@@ -510,7 +510,17 @@ const L=[
  {t:'Costruisci: il cancello',costruisci:1,sopra:tre('Il cancello è chiuso.','farlo sparire, aspettare 5 secondi e farlo rivedere.'),ev:'quando tocchi il pulsante',
   pal:[[tra('0'),'3'],[aspetta('5'),'2'],[tra('1'),'1']],perche:'Sparisce, aspetta, torna.'},
  {t:'Costruisci: la notte',costruisci:1,sopra:tre('È giorno e il faro è spento.','accendere il faro, portare l’ora a 0 e, per ultimo, far correre lo zombie a 20.'),ev:'quando tocchi il pulsante',
-  pal:[[veloce('20'),'3'],[luce('accesa'),'1 2'],[ora('0'),'1 2']],perche:'Luce e notte, poi lo zombie si mette a correre.'}
+  pal:[[veloce('20'),'3'],[luce('accesa'),'1 2'],[ora('0'),'1 2']],perche:'Luce e notte, poi lo zombie si mette a correre.'},
+ {t:'Che velocità ha?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(AVVIO,porta('passo','20'),porta('passo','6'),veloce('passo')),
+  op:['20','6','26'],g:1,perche:'L’ultimo «porta» mette 6 al posto di 20.'},
+ {t:'Che cosa succede?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(PULS,chiama('accendi'))+pila(defin('accendi'),luce('accesa')),
+  op:['Il faro si accende','Il cancello si apre','Non succede niente'],g:0,perche:'La funzione accendi ha il blocco della luce.'},
+ {t:'Quale blocco manca?',sopra:tre('Il faro si accende, ma è ancora giorno.','avere la notte.'),prog:pila(PULS,luce('accesa'),BUCO_BLOCCO()),
+  op:[ora('12'),ora('0'),luce('spenta')],blocchi:1,g:1,perche:'Con l’ora a 0 è notte.'},
+ {t:'Quale blocco manca?',sopra:tre('Il cancello resta aperto e lo zombie scappa sempre.','richiuderlo dopo 5 secondi.'),prog:pila(PULS,tra('1'),urta('no'),BUCO_BLOCCO(),tra('0'),urta('sì')),
+  op:[aspetta('5'),aspetta('0'),tra('1')],blocchi:1,g:0,perche:'Prima aspetta 5 secondi, poi il cancello si richiude.'},
+ {t:'Costruisci: la funzione apri',costruisci:1,sopra:tre('La funzione '+np('apri')+' è vuota.','nascondere il cancello e farlo attraversare.'),ev:'quando l’evento chiama apri',
+  pal:[[urta('no'),'1 2'],[tra('1'),'1 2']],perche:'Nascosto e senza urto: lo zombie passa.'}
 ];
 /* ---------- motore ---------- */
 const CODA=L.map((_,i)=>({i:i,rifatto:false}));

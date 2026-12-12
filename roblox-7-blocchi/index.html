@@ -483,7 +483,7 @@ const SPIEGA=[
  {t:'L’evento',h:'<p>Il blocco giallo è un <b>evento</b>.<br>I blocchi sotto partono soltanto quando l’evento succede.</p>'
    +'<div class="cols"><div class="leggi">'+pila(ASSE,tra('0.5'))+'</div><div class="dopo">'+foto('assi','Tocchi l’asse e l’asse diventa mezza trasparente.')+'</div></div>'},
  {t:'La funzione',h:'<p>Una <b>funzione</b> è un gruppo di blocchi con un nome.<br>Il nome di questa è '+np('sbriciola')+'.</p>'
-   +'<div class="cols"><div class="leggi">'+pila(defin('sbriciola'),tra('1'),urta('no'))+'</div><p class="dopo">La trasparenza a 1 non fa vedere l’asse.<br>«si può urtare: no» ti fa passare attraverso.</p></div>'},
+   +'<div class="cols"><div class="leggi">'+pila(defin('sbriciola'),tra('1'),urta('no'))+'</div><p class="dopo">La trasparenza a 1 non fa vedere l’asse.<br>La trasparenza a 0 la fa vedere.<br>«si può urtare: no» ti fa passare attraverso.</p></div>'},
  {t:'L’evento chiama la funzione',h:'<p>L’evento usa il nome della funzione.<br>Il computer va a leggere i blocchi scritti sotto quel nome.</p>'
    +'<div class="cols"><div class="leggi">'+pila(ASSE,chiama('sbriciola'))+pila(defin('sbriciola'),tra('1'))+'</div><div class="dopo">'+foto('nave','Sali sulle assi per arrivare alla nave.')+'</div></div>'}
 ];
@@ -507,7 +507,17 @@ const L=[
  {t:'Costruisci: l’asse che torna',costruisci:1,sopra:tre('L’asse è già sparita.','aspettare 3 secondi, farla rivedere e poi farla urtare di nuovo.'),ev:'quando tocchi l’asse',
   pal:[[urta('sì'),'3'],[aspetta('3'),'1'],[tra('0'),'2']],perche:'Aspetta, si fa rivedere e si può urtare di nuovo.'},
  {t:'Costruisci: tutta l’asse',costruisci:1,sopra:tre('L’asse non fa niente.','farla sparire al tocco, farti cadere, aspettare 3 secondi e rivederla.'),ev:'quando tocchi l’asse',
-  pal:[[tra('0'),'4'],[urta('no'),'1 2'],[aspetta('3'),'3'],[tra('1'),'1 2']],perche:'Sparisce e ti fa cadere, poi dopo 3 secondi si rivede.'}
+  pal:[[tra('0'),'4'],[urta('no'),'1 2'],[aspetta('3'),'3'],[tra('1'),'1 2']],perche:'Sparisce e ti fa cadere, poi dopo 3 secondi si rivede.'},
+ {t:'Che cosa vedi?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(ASSE,tra('1'),aspetta('2'),tra('0')),
+  op:['L’asse sparisce e dopo 2 secondi si rivede','L’asse resta sempre uguale','L’asse sparisce per sempre'],g:0,perche:'1 la nasconde, poi aspetta 2 secondi e 0 la fa rivedere.'},
+ {t:'Che cosa succede al personaggio?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(ASSE,tra('1'),urta('sì')),
+  op:['Cade in mare','Cammina su un’asse che non vede'],g:1,perche:'L’asse non si vede, ma si può ancora urtare.'},
+ {t:'Quale blocco manca?',sopra:tre('L’asse resta invisibile per sempre.','rivederla dopo 3 secondi.'),prog:pila(ASSE,tra('1'),aspetta('3'),BUCO_BLOCCO()),
+  op:[tra('0'),tra('1'),aspetta('0')],blocchi:1,g:0,perche:'Con trasparenza 0 l’asse si vede di nuovo.'},
+ {t:'Quale blocco manca?',sopra:tre('L’asse si rivede, ma ci passi attraverso.','camminarci sopra.'),prog:pila(ASSE,tra('0'),BUCO_BLOCCO()),
+  op:[urta('no'),urta('sì'),tra('1')],blocchi:1,g:1,perche:'Con «si può urtare: sì» l’asse ti regge.'},
+ {t:'Costruisci: l’asse che avvisa',costruisci:1,sopra:tre('L’asse sparisce senza avvisare.','farla mezza trasparente, aspettare 2 secondi, nasconderla e farti cadere.'),ev:'quando tocchi l’asse',
+  pal:[[urta('no'),'3 4'],[aspetta('2'),'2'],[tra('0.5'),'1'],[tra('1'),'3 4']],perche:'Prima avvisa, poi aspetta, poi ti fa cadere.'}
 ];
 /* ---------- motore ---------- */
 const CODA=L.map((_,i)=>({i:i,rifatto:false}));

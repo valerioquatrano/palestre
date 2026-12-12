@@ -512,7 +512,17 @@ const L=[
   pal:[[aspetta(5),'5'],[vedi('nascondi il portone'),'3 4'],[solido('rendi solido il portone'),'6 7'],[se('portone aperto',''),'2'],[solido('lascia passare nel portone'),'3 4'],[vedi('fai vedere il portone'),'6 7'],[metti('portone aperto','vero'),'1']],
   perche:'Il portone sparisce e ci passi. Dopo 5 secondi torna e ti ferma.',dopo:'aperto',did:'Per 5 secondi il portone è aperto: ci passi.'},
  {t:'Costruisci: la porta segreta',costruisci:1,sopra:tre('La porta segreta è chiusa.','che sparisca e si possa passare.'),ev:'quando tocchi la porta',
-  pal:[[solido('lascia passare nella porta'),'3 4'],[se('porta aperta',''),'2'],[metti('porta aperta','vero'),'1'],[vedi('nascondi la porta'),'3 4']],perche:'La porta sparisce e ci passi.'}
+  pal:[[solido('lascia passare nella porta'),'3 4'],[se('porta aperta',''),'2'],[metti('porta aperta','vero'),'1'],[vedi('nascondi la porta'),'3 4']],perche:'La porta sparisce e ci passi.'},
+ {t:'Che cosa succede?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(metti('ponte giù','vero'),se('ponte giù',vedi('fai vedere il ponte'))),
+  op:['Il ponte si vede','Il ponte non si vede'],g:0,perche:'Nella scatola c’è vero, quindi il «se» fa il blocco.'},
+ {t:'Che cosa succede?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(metti('cancello aperto','falso'),se('cancello aperto',solido('lascia passare nel cancello'))),
+  op:['Ci passi','Ci sbatti contro'],g:1,perche:'Con falso il «se» salta il blocco che fa passare.'},
+ {t:'Che cosa mettiamo nella scatola?',sopra:tre('La luce resta spenta.','vedere la luce.'),prog:pila(quando('quando tocchi il pulsante'),metti('luce accesa','?'),se('luce accesa',vedi('fai vedere la luce'))),
+  op:['vero','falso'],blocchi:1,g:0,perche:'Con vero il «se» fa vedere la luce.'},
+ {t:'Che cosa mettiamo nella scatola?',sopra:tre('Il drago si vede e ti spaventa.','che il drago non si veda.'),prog:pila(quando('quando tocchi la leva'),metti('drago visibile','?'),se('drago visibile',vedi('fai vedere il drago'))),
+  op:['vero','falso'],blocchi:1,g:1,perche:'Con falso il «se» salta «fai vedere il drago».'},
+ {t:'Quale blocco manca?',sopra:tre('Tocchi la botola e non cadi.','cadere di sotto.'),prog:pila(quando('quando tocchi la botola'),metti('botola aperta','vero'),se('botola aperta',BUCO_BLOCCO())),
+  op:[solido('rendi solida la botola'),solido('lascia passare nella botola'),vedi('fai vedere la botola')],blocchi:1,g:1,perche:'«lascia passare nella botola» ti fa cadere.'}
 ];
 function BUCO_BLOCCO(){ return '<div class="bs" data-forma="pila" data-cat="miei" data-fantasma><span class="n">?</span></div>'; }
 

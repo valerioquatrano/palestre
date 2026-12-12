@@ -510,7 +510,17 @@ const L=[
   pal:[[vedi('nascondi il fantasma'),'3 4'],[aspetta(2),'2'],[solido('lascia passare nel fantasma'),'3 4'],[brilla('il fantasma'),'1']],perche:'Il fantasma brilla, aspetta 2 secondi e poi sparisce.'},
  {t:'Costruisci: la piattaforma',costruisci:1,sopra:tre('La piattaforma è ferma sopra il vuoto.','che dopo 2 secondi sparisca e ci si passi. Poi, dopo altri 3 secondi, si veda di nuovo e torni solida.'),ev:'quando tocchi la piattaforma',
   pal:[[solido('rendi solida la piattaforma'),'5 6'],[aspetta(3),'4'],[vedi('nascondi la piattaforma'),'2 3'],[aspetta(2),'1'],[vedi('fai vedere la piattaforma'),'5 6'],[solido('lascia passare nella piattaforma'),'2 3']],
-  perche:'La piattaforma sparisce dopo 2 secondi e torna dopo altri 3.'}
+  perche:'La piattaforma sparisce dopo 2 secondi e torna dopo altri 3.'},
+ {t:'Che cosa succede?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(tocchi('il muro'),vedi('nascondi il muro'),solido('lascia passare nel muro')),
+  op:['Il muro non si vede e ci passi','Il muro non si vede, ma ti ferma'],g:0,perche:'Il blocco viola lo nasconde e il blocco blu ti fa passare.'},
+ {t:'Che cosa succede?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(tocchi('la statua'),aspetta(3),vedi('nascondi la statua')),
+  op:['La statua sparisce subito','La statua sparisce dopo 3 secondi'],g:1,perche:'Prima il computer aspetta 3 secondi, poi nasconde.'},
+ {t:'Quale blocco manca?',sopra:tre('Il baule sparisce subito.','vederlo sparire dopo 4 secondi.'),prog:pila(tocchi('il baule'),BUCO_BLOCCO(),vedi('nascondi il baule')),
+  op:[aspetta(0),aspetta(4),vedi('fai vedere il baule')],blocchi:1,g:1,perche:'Con «aspetta 4 secondi» il baule sparisce più tardi.'},
+ {t:'Quale blocco manca?',sopra:tre('La porta si apre e resta aperta.','richiuderla: si deve vedere di nuovo.'),prog:pila(tocchi('la porta'),vedi('nascondi la porta'),solido('lascia passare nella porta'),aspetta(3),BUCO_BLOCCO(),solido('rendi solida la porta')),
+  op:[vedi('nascondi la porta'),brilla('la porta'),vedi('fai vedere la porta')],blocchi:1,g:2,perche:'Il blocco viola «fai vedere la porta» la riporta.'},
+ {t:'Costruisci: il ragno',costruisci:1,sopra:tre('Il ragno ti blocca la strada.','che dopo 3 secondi sparisca.'),ev:'quando tocchi il ragno',
+  pal:[[vedi('nascondi il ragno'),'2'],[aspetta(3),'1']],perche:'Aspetta 3 secondi e poi sparisce.'}
 ];
 
 /* ---------- motore ---------- */

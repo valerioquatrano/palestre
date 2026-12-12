@@ -511,7 +511,17 @@ const L=[
   pal:[[lancia('spinta'),'3'],[cambia('spinta','60'),'2'],[porta('spinta','40'),'1']],perche:'40 più 60 fa 100, e con 100 arrivi sulla nave.'},
  {t:'Costruisci: parti in cima',costruisci:1,sopra:tre('Parti in basso e salti poco.','mettere 60 in '+np('altezza')+' e 30 in '+np('salto')+'. Poi partire in alto e, per ultimo, saltare alto.'),ev:'quando parte il gioco',
   pal:[[salta('salto'),'4'],[porta('salto','30'),'1 2'],[parti('altezza'),'3'],[porta('altezza','60'),'1 2']],
-  perche:'Prima riempi le due scatole, poi i blocchi blu usano i loro numeri.'}
+  perche:'Prima riempi le due scatole, poi i blocchi blu usano i loro numeri.'},
+ {t:'Quanto salti?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(AVVIO,porta('salto','20'),cambia('salto','20'),salta('salto')),
+  op:['Il salto è alto 20','Il salto è alto 40'],g:1,perche:'20 e altri 20 fanno 40.'},
+ {t:'Quanto salti?',sopra:'<p>Il computer legge i blocchi dall’alto verso il basso.</p>',prog:pila(AVVIO,porta('salto','50'),cambia('salto','-10'),salta('salto')),
+  op:['Il salto è alto 60','Il salto è alto 40','Il salto è alto 10'],g:1,perche:'Con -10 il numero scende: 50 meno 10 fa 40.'},
+ {t:'Quale blocco manca?',sopra:tre('Nella scatola '+np('salto')+' c’è 20 e non arrivi in cima.','avere 30 nella scatola.'),prog:pila(AVVIO,porta('salto','20'),BUCO_BLOCCO(),salta('salto')),
+  op:[cambia('salto','10'),cambia('salto','-10'),cambia('spinta','10')],blocchi:1,g:0,perche:'20 e altri 10 fanno 30.'},
+ {t:'Quale blocco manca?',sopra:tre('La scatola è piena, ma il trampolino non ti lancia.','essere lanciati.'),prog:pila(TRAMPOLINO,porta('spinta','100'),BUCO_BLOCCO()),
+  op:[salta('spinta'),lancia('spinta'),porta('spinta','0')],blocchi:1,g:1,perche:'«lancia con forza spinta» usa il numero della scatola.'},
+ {t:'Costruisci: due salti più alti',costruisci:1,sopra:tre('Il salto è basso.','mettere 20 in '+np('salto')+', aggiungere 10 e poi saltare.'),ev:'quando parte il gioco',
+  pal:[[salta('salto'),'3'],[porta('salto','20'),'1'],[cambia('salto','10'),'2']],perche:'20 e 10 fanno 30, e il salto arriva in cima.'}
 ];
 
 /* ---------- motore ---------- */
